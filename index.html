@@ -679,9 +679,9 @@
                     <div style="font-weight:700; font-size:1.2rem; margin-bottom:16px;" id="productInfoTitle">◈ 产品信息</div>
                     <div class="product-info-card">
                         <div class="info-item"><span class="info-label" id="labelDev">开发者</span><span class="info-value">Pointers</span></div>
-                        <div class="info-item"><span class="info-label" id="labelMain">主站</span><span class="info-value"><a href="https://pointers-box.gt.tc" target="_blank">https://pointers-box.gt.tc</a></span></div>
-                        <div class="info-item"><span class="info-label" id="labelBackup">备站</span><span class="info-value"><a href="https://pointers-box.xo.je" target="_blank">https://pointers-box.xo.je</a></span></div>
-                        <div class="info-item"><span class="info-label" id="labelBeta">beta</span><span class="info-value"><a href="https://www.pointers-box.cc.cd" target="_blank">https://www.pointers-box.cc.cd</a></span></div>
+                        <div class="info-item"><span class="info-label" id="labelMain">主站</span><span class="info-value"><a href="https://www.pointers-box.cc.cd" target="_blank">https://www.pointers-box.cc.cd</a></span></div>
+                        <div class="info-item"><span class="info-label" id="labelBackup">GitHub</span><span class="info-value"><a href="https://github.com/PointersMZX/Pointers-BOX" target="_blank">github.com/PointersMZX/Pointers-BOX</a></span></div>
+                        <div class="info-item"><span class="info-label" id="labelBeta">网盘</span><span class="info-value"><a href="https://share.feijipan.com/s/2qzZO6qy" target="_blank">share.feijipan.com/s/2qzZO6qy</a></span></div>
                     </div>
                 </div>
                 <div>
@@ -691,7 +691,7 @@
                 </div>
             </div>
             <div style="display:flex; justify-content:space-between; margin-top: 32px; flex-wrap:wrap; gap:12px;">
-                <button id="manualBtn" style="background:transparent; border:1px solid var(--accent-orange); border-radius:60px; padding:10px 28px; color:var(--accent-orange); font-weight:500; cursor:pointer;">📖 使用说明</button>
+                <button id="manualBtn" style="background:transparent; border:1px solid var(--accent-orange); border-radius:60px; padding:10px 28px; color:var(--accent-orange); font-weight:500; cursor:pointer;">📥 网盘下载</button>
                 <button id="closeAppDetail" class="close-modal-btn" style="background:#EF4444;">关闭</button>
             </div>
         </div>
@@ -803,6 +803,24 @@
             return RESOURCES;
         }
 
+        // 版本日志（同 resources.mcx 套路：api 子域拉取解密；跨域被拦时回落同目录相对路径；失败保留兜底）
+        const VERSION_LOGS_API = 'https://api.pointers-box.cc.cd/box/boxbbgxrz.mcx';
+
+        async function loadVersionLogs() {
+            let raw;
+            try {
+                raw = await fetchMuxedText(VERSION_LOGS_API);
+            } catch (e) {
+                raw = await fetchMuxedText('boxbbgxrz.mcx');
+            }
+            const parsed = JSON.parse(MCX.open(raw));
+            const list = Array.isArray(parsed) ? parsed : (parsed && Array.isArray(parsed.version_logs) ? parsed.version_logs : []);
+            if (!list.length) throw new Error('empty version log');
+            VERSION_LOGS = list.map(l => ({ version: l.version, date: '', content: l.log }));
+            updateAppDetail();
+            populateNotice();
+        }
+
         function renderLoading() {
             const c = document.getElementById("resourcesContainer");
             c.classList.remove('list-mode');
@@ -821,10 +839,14 @@
             };
         }
 
-        const VERSION_LOGS = [
+        // 版本日志：在线时由 loadVersionLogs() 用 api 子域 boxbbgxrz.mcx 实时数据整体替换；
+        // 拉取失败（离线/跨域被拦且无同域文件）回落此兜底——v2.6.0 现行条目 + 本页中元版历史两条
+        const FALLBACK_VERSION_LOGS = [
+            { version: "v2.6.0", date: "", content: "【芙蓉星叹】\n- 全新液态玻璃界面：内容卡折射真实背景（非简单磨砂），玻璃零染色纯光学效果，去掉底色填充与流动光晕，侧栏改为正常全高栏\n- 双主题：浅色/深色两套，旧主题自动迁移，强调色两主题通用\n- 分段控件拖动切换：玻璃滑块跟手、预览、吸附\n- 首启引导：新安装分步配置（外观→强调色→下载路径→浏览器偏好→下载历史→更新渠道）\n- 启动字标：Pointers-BOX 全称字标独占展示，主窗就绪后揭示\n- 版本日志内页：点击进内页查看完整日志\n- Linux 版、macOS 版回归，Android APK + 鸿蒙 HAP 同步出\n- 安装包体积压缩（Windows 最高档 7z，Linux 改 xz）\n- 更新系统：网盘更新、新版本弹窗、强制更新、本地用户\n- 开发者模式：两步填空激活，独立于其他设置模块\n- 设置页重做：命名选项一律下拉，用户卡片置顶点入内页，取消全部折叠，关于应用平铺" },
             { version: "MLGC20260827", date: "2026.8.27", content: "万鬼同行" },
             { version: "1.0.0", date: "2026.8.27", content: "版本重置\n74个资源共计81分享项\n全局搜索、双语模式、多样式排列" }
         ];
+        let VERSION_LOGS = FALLBACK_VERSION_LOGS;
 
         const CATEGORY_TRANSLATE = {
             "全部": "All",
@@ -861,11 +883,11 @@
                 productInfo: "◈ 产品信息",
                 labelDev: "开发者",
                 labelMain: "主站",
-                labelBackup: "备站",
-                labelBeta: "beta",
+                labelBackup: "GitHub",
+                labelBeta: "网盘",
                 versionLog: "◈ 版本更新日志",
                 currentVersion: "当前版本",
-                manual: "📖 使用说明",
+                manual: "📥 网盘下载",
                 footer: "© 2026 Pointers. All Rights Reserved.",
                 noticeTitle: "◆ Pointers-BOX 全站公告",
                 changelogTitle: "📋 当前版本更新日志",
@@ -892,11 +914,11 @@
                 productInfo: "◈ Product Info",
                 labelDev: "Developer",
                 labelMain: "Main Site",
-                labelBackup: "Backup Site",
-                labelBeta: "beta",
+                labelBackup: "GitHub",
+                labelBeta: "Netdisk",
                 versionLog: "◈ Version Log",
                 currentVersion: "Current Version",
-                manual: "📖 User Guide",
+                manual: "📥 Netdisk Download",
                 footer: "© 2026 Pointers. All Rights Reserved.",
                 noticeTitle: "◆ Pointers-BOX Announcement",
                 changelogTitle: "📋 Changelog (Latest)",
@@ -1120,14 +1142,14 @@
             if (!container) return;
             container.innerHTML = VERSION_LOGS.map(log => `
                     <div class="version-item">
-                        <div><span style="color:var(--accent-blue); font-weight:700;">${log.version}</span>  <span style="color:var(--text-muted);">${log.date}</span></div>
+                        <div><span style="color:var(--accent-blue); font-weight:700;">${log.version}</span>  ${log.date ? `<span style="color:var(--text-muted);">${log.date}</span>` : ''}</div>
                         <div style="font-size:0.8rem; margin-top:4px; white-space:pre-line;">${log.content}</div>
                     </div>
                 `).join('');
             const currentSpan = document.getElementById("currentVersionBadge");
             if (currentSpan) {
                 const prefix = currentLang === 'zh' ? '当前版本' : 'Current Version';
-                currentSpan.innerText = `${prefix} ${VERSION_LOGS[0].version} (${VERSION_LOGS[0].date})`;
+                currentSpan.innerText = `${prefix} ${VERSION_LOGS[0].version}` + (VERSION_LOGS[0].date ? ` (${VERSION_LOGS[0].date})` : '');
             }
         }
 
@@ -1143,7 +1165,7 @@
             if (changelogTitleEl) changelogTitleEl.textContent = t('changelogTitle');
             if (verEl) {
                 const versionLabel = currentLang === 'zh' ? '当前版本' : 'Current Version';
-                verEl.innerHTML = `📌 ${versionLabel}：<strong>${latest.version}</strong> ｜ ${currentLang === 'zh' ? '日期' : 'Date'}：${latest.date}`;
+                verEl.innerHTML = `📌 ${versionLabel}：<strong>${latest.version}</strong>` + (latest.date ? ` ｜ ${currentLang === 'zh' ? '日期' : 'Date'}：${latest.date}` : '');
             }
             if (bodyEl) bodyEl.innerHTML = t('noticeBody');
             if (changelogEl) changelogEl.innerHTML = latest.content.replace(/\n/g, '<br>');
@@ -1162,7 +1184,7 @@
             const span = document.getElementById('currentVersionBadge');
             if (span) {
                 const prefix = currentLang === 'zh' ? '当前版本' : 'Current Version';
-                span.innerText = `${prefix} ${latest.version} (${latest.date})`;
+                span.innerText = `${prefix} ${latest.version}` + (latest.date ? ` (${latest.date})` : '');
             }
             renderVersionLogFull();
         }
@@ -1295,7 +1317,8 @@
                 updateAppDetail(); };
             closeAppDetailBtn.onclick = () => appModal.style.display = "none";
             appModal.addEventListener("click", (e) => { if (e.target === appModal) appModal.style.display = "none"; });
-            document.getElementById("manualBtn").onclick = () => { window.open("https://pointers.lanzouu.com/iWawx40t0ikh", "_blank"); };
+            // 网盘渠道下载入口（与客户端 updateChannels 的 netdisk 渠道同源）
+            document.getElementById("manualBtn").onclick = () => { window.open("https://share.feijipan.com/s/2qzZO6qy", "_blank"); };
 
             // 公告
             const noticeToggle = document.getElementById('noticeToggleBtn');
@@ -1380,6 +1403,7 @@
             loadResources()
                 .then(() => { renderSidebar(); renderResources(); })
                 .catch(() => { CATEGORIES = ['全部']; renderSidebar(); renderLoadError(); });
+            loadVersionLogs().catch(() => { /* 拉取失败保留 FALLBACK_VERSION_LOGS */ });
             document.getElementById("sortSelect").addEventListener("change", (e) => { currentSort = e.target.value;
                 renderResources(); });
             renderVersionLogFull();
