@@ -583,7 +583,7 @@
                 <div class="notice-version" id="noticeVersion"></div>
                 <div class="notice-body" id="noticeBody"></div>
                 <div class="notice-changelog">
-                    <div class="changelog-title" id="changelogTitle">📋 当前版本更新日志</div>
+                    <div class="changelog-title" id="changelogTitle">📋 客户端版本更新日志</div>
                     <div class="changelog-item" id="noticeChangelog"></div>
                 </div>
             </div>
@@ -679,13 +679,13 @@
                     <div style="font-weight:700; font-size:1.2rem; margin-bottom:16px;" id="productInfoTitle">◈ 产品信息</div>
                     <div class="product-info-card">
                         <div class="info-item"><span class="info-label" id="labelDev">开发者</span><span class="info-value">Pointers</span></div>
-                        <div class="info-item"><span class="info-label" id="labelMain">主站</span><span class="info-value"><a href="https://www.pointers-box.cc.cd" target="_blank">https://www.pointers-box.cc.cd</a></span></div>
+                        <div class="info-item"><span class="info-label" id="labelMain">官网</span><span class="info-value"><a href="https://www.pointers-box.cc.cd" target="_blank">https://www.pointers-box.cc.cd</a></span></div>
                         <div class="info-item"><span class="info-label" id="labelBackup">GitHub</span><span class="info-value"><a href="https://github.com/PointersMZX/Pointers-BOX" target="_blank">github.com/PointersMZX/Pointers-BOX</a></span></div>
                         <div class="info-item"><span class="info-label" id="labelBeta">网盘</span><span class="info-value"><a href="https://share.feijipan.com/s/2qzZO6qy" target="_blank">share.feijipan.com/s/2qzZO6qy</a></span></div>
                     </div>
                 </div>
                 <div>
-                    <div style="font-weight:700; font-size:1.2rem; margin-bottom:8px;" id="versionLogTitle">◈ 版本更新日志</div>
+                    <div style="font-weight:700; font-size:1.2rem; margin-bottom:8px;" id="versionLogTitle">◈ 客户端版本更新日志</div>
                     <div id="versionLogArea" class="version-scroll"></div>
                     <div style="margin-top: 16px;"><span id="currentVersionBadge" class="version-badge">当前版本</span></div>
                 </div>
@@ -848,6 +848,9 @@
         ];
         let VERSION_LOGS = FALLBACK_VERSION_LOGS;
 
+        // 网页自身版本（区别于上方客户端版本日志）：当前版本展示用
+        const PAGE_VERSION = 'Nostalgic Version（网页怀旧版本）';
+
         const CATEGORY_TRANSLATE = {
             "全部": "All",
             "虚拟机": "Virtual Machines",
@@ -882,15 +885,15 @@
                 appDetail: "📋 应用详情",
                 productInfo: "◈ 产品信息",
                 labelDev: "开发者",
-                labelMain: "主站",
+                labelMain: "官网",
                 labelBackup: "GitHub",
                 labelBeta: "网盘",
-                versionLog: "◈ 版本更新日志",
+                versionLog: "◈ 客户端版本更新日志",
                 currentVersion: "当前版本",
                 manual: "📥 网盘下载",
                 footer: "© 2026 Pointers. All Rights Reserved.",
                 noticeTitle: "◆ Pointers-BOX 全站公告",
-                changelogTitle: "📋 当前版本更新日志",
+                changelogTitle: "📋 客户端版本更新日志",
                 noticeBody: `📢 公告 (2026年8月27日)\n#万鬼同行#\n\n在天愿作比翼鸟\n在地愿为连理枝\n生若不能长相守\n逝必共坟永长生\n\n本站所有资源由本站作者亲自测试，无任何风险请放心使用，祝大家资源自由，天天开心。\n多说一句，作者是纸嫁衣粉丝，有情人终成___?——八不郎！`
             },
             en: {
@@ -913,15 +916,15 @@
                 appDetail: "📋 App Details",
                 productInfo: "◈ Product Info",
                 labelDev: "Developer",
-                labelMain: "Main Site",
+                labelMain: "Official Site",
                 labelBackup: "GitHub",
                 labelBeta: "Netdisk",
-                versionLog: "◈ Version Log",
+                versionLog: "◈ Client Version Log",
                 currentVersion: "Current Version",
                 manual: "📥 Netdisk Download",
                 footer: "© 2026 Pointers. All Rights Reserved.",
                 noticeTitle: "◆ Pointers-BOX Announcement",
-                changelogTitle: "📋 Changelog (Latest)",
+                changelogTitle: "📋 Client Changelog (Latest)",
                 noticeBody: `📢 Announcement (August 27, 2026)\n#Ghosts Together#\n\nAll resources have been personally tested and are safe to use. Enjoy your resource freedom!`
             }
         };
@@ -1147,10 +1150,7 @@
                     </div>
                 `).join('');
             const currentSpan = document.getElementById("currentVersionBadge");
-            if (currentSpan) {
-                const prefix = currentLang === 'zh' ? '当前版本' : 'Current Version';
-                currentSpan.innerText = `${prefix} ${VERSION_LOGS[0].version}` + (VERSION_LOGS[0].date ? ` (${VERSION_LOGS[0].date})` : '');
-            }
+            if (currentSpan) currentSpan.innerText = PAGE_VERSION;
         }
 
         function populateNotice() {
@@ -1165,7 +1165,7 @@
             if (changelogTitleEl) changelogTitleEl.textContent = t('changelogTitle');
             if (verEl) {
                 const versionLabel = currentLang === 'zh' ? '当前版本' : 'Current Version';
-                verEl.innerHTML = `📌 ${versionLabel}：<strong>${latest.version}</strong>` + (latest.date ? ` ｜ ${currentLang === 'zh' ? '日期' : 'Date'}：${latest.date}` : '');
+                verEl.innerHTML = `📌 ${versionLabel}：<strong>${PAGE_VERSION}</strong>`;
             }
             if (bodyEl) bodyEl.innerHTML = t('noticeBody');
             if (changelogEl) changelogEl.innerHTML = latest.content.replace(/\n/g, '<br>');
@@ -1180,12 +1180,8 @@
             document.getElementById('labelBeta').textContent = t('labelBeta');
             document.getElementById('versionLogTitle').textContent = t('versionLog');
             document.getElementById('manualBtn').innerHTML = t('manual');
-            const latest = VERSION_LOGS[0];
             const span = document.getElementById('currentVersionBadge');
-            if (span) {
-                const prefix = currentLang === 'zh' ? '当前版本' : 'Current Version';
-                span.innerText = `${prefix} ${latest.version}` + (latest.date ? ` (${latest.date})` : '');
-            }
+            if (span) span.innerText = PAGE_VERSION;
             renderVersionLogFull();
         }
 
