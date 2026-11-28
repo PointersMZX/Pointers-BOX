@@ -700,90 +700,132 @@
     <footer class="footer"><p id="footerText">© 2026 Pointers. All Rights Reserved.</p></footer>
 
     <script>
-        // 资源数据（原有）
-        const RESOURCES = [
-            { id: "zixuan_pe_plus", name: "PointersPE系列", description: "本站作者自研PE系统系列ISO光盘镜像文件，欢迎安装使用及测评", category: "自研", typeLabel: "自研", updatedDate: "2026-07-20", shares: [{ fileName: "PointersPE", link: "https://pan.baidu.com/s/1VF1vmpWYD8v2oGeoRmM4fA" }] },
-            { id: "vmware26h1", name: "VMware Workstation Pro 26H1", description: "Windows 10、11用虚拟机应用程序（电脑模拟电脑）", category: "虚拟机", typeLabel: "虚拟机", updatedDate: "2026-06-30", shares: [{ fileName: "原版+手动汉化包", link: "https://pan.baidu.com/s/1K4zG0u6w-o-36vIskydyow" }, { fileName: "简中内嵌优化版", link: "https://pan.baidu.com/s/1ZyJGI19ZwjJJz6t9h5s_gA" }] },
-            { id: "vmware25h2", name: "VMware Workstation Pro 25H2", description: "Windows10、11用虚拟机应用程序（电脑模拟电脑）", category: "虚拟机", typeLabel: "虚拟机", updatedDate: "2026-06-30", shares: [{ fileName: "VMware-Workstation-Full-25H2-附加汉化包", link: "https://pan.baidu.com/s/1gM43ua6e2F85AgYvPA2MYg" }] },
-            { id: "vmware15", name: "VMware Workstation Pro 15", description: "Windows7系统用虚拟机应用程序（电脑模拟电脑）", category: "虚拟机", typeLabel: "虚拟机", updatedDate: "2026-06-30", shares: [{ fileName: "VMware-workstation-full-15.0.0-10134415", link: "https://pan.baidu.com/s/1UwJ38oefwob9enXokc6zLg" }] },
-            { id: "unlocker427", name: "unlocker4.2.7", description: "VMware Workstation虚拟机插件", category: "虚拟机", typeLabel: "虚拟机", updatedDate: "2026-06-30", shares: [{ fileName: "unlocker4.2.7", link: "https://pointers.lanzouu.com/iyihi3tq828h" }] },
-            { id: "mumu", name: "MuMu模拟器", description: "精简绿色版（电脑模拟手机）", category: "虚拟机", typeLabel: "虚拟机", updatedDate: "2026-06-30", shares: [{ fileName: "MuMuPlayer.7z", link: "https://pan.baidu.com/s/1Y1rdsghW8jN9P6faBO3UHg" }] },
-            { id: "virtual_master", name: "虚拟大师", description: "手机虚拟手机（Android原生系统）的虚拟机APP，已破解会员版本，激活即可开始使用。（支持Root、谷歌服务）", category: "虚拟机", typeLabel: "虚拟机", updatedDate: "2026-06-30", shares: [{ fileName: "虚拟大师", link: "https://pan.baidu.com/s/1Ze9vRl0YCdBRNm1qemV1MQ" }] },
-            { id: "vmware_tools_xp", name: "VMware Tools（Windows XP用）", description: "针对Windows Vista系统以下版本的VMware Tools特殊版本", category: "虚拟机", typeLabel: "虚拟机", updatedDate: "2026-07-01", shares: [{ fileName: "winPreVista.iso", link: "https://pointers.lanzouu.com/i7EC13tui6ob" }] },
-            { id: "win7_vmtools_patch", name: "Windows 7 x64 VMware Tools 补丁", description: "解决VMware Tools 安装至Windows 7系统的签名问题", category: "虚拟机", typeLabel: "虚拟机", updatedDate: "2026-07-01", shares: [{ fileName: "Windows 7 x64 VMware Tools 补丁.iso", link: "https://pointers.lanzouu.com/iPPC03tui05g" }] },
-            { id: "mocreak", name: "Mocreak_Portable", description: "Office工具便携版（可实现完整卸载Office，独立下载Office组件）", category: "Office", typeLabel: "Office", updatedDate: "2026-06-30", shares: [{ fileName: "Mocreak_Portable_v2.4.1.407.zip", link: "https://pointers.lanzouu.com/iencV3tqe97e" }] },
-            { id: "office2016", name: "Office 2016", description: "最实用的Office版本", category: "Office", typeLabel: "Office", updatedDate: "2026-06-30", shares: [{ fileName: "Office 2016.zip", link: "https://pan.baidu.com/s/1vqXHsmZY9YmkznKKFU8mOg" }] },
-            { id: "office2024", name: "Office 2024", description: "Office最新版本", category: "Office", typeLabel: "Office", updatedDate: "2026-06-30", shares: [{ fileName: "Office 2024.zip", link: "https://pan.baidu.com/s/16XYqHSJJBPNuRWJOTsV9oA" }] },
-            { id: "idm_pcshare", name: "IDM下载器", description: "顶级下载器终身许可，自带浏览器扩展", category: "PC分享", typeLabel: "PC分享", updatedDate: "2026-07-24", shares: [{ fileName: "IDM下载器.zip", link: "https://pointers.lanzouu.com/iZpds3tqnpre" }] },
-            { id: "everything", name: "Everything", description: "Windows文件极速工具", category: "PC分享", typeLabel: "PC分享", updatedDate: "2026-07-24", shares: [{ fileName: "Everything-1.4.1.1032.x64.zip", link: "https://pointers.lanzouu.com/ibgIa3uyaytg" }, { fileName: "Everything-1.4.1.1032.x64-Setup.exe", link: "https://pointers.lanzouu.com/iEMXK3ydltne" }] },
-            { id: "jiyu_classroom_2021", name: "极域电子教室2021修改版", description: "教师端安装后替换主程序即可完成破解", category: "PC分享", typeLabel: "PC分享", updatedDate: "2026-07-07", shares: [{ fileName: "极域电子教室2021修改版", link: "https://pan.baidu.com/s/183jCv-ZOR9us5OtKVjnq3w" }] },
-            { id: "photoshop2025_portable", name: "Photoshop2025-26.11.0.18-x64-CN-Portable便携免安装版", description: "便携版本，顶级图像处理程序", category: "PC分享", typeLabel: "PC分享", updatedDate: "2026-07-07", shares: [{ fileName: "Photoshop2025-26.11.0.18-x64-CN-Portable便携免安装版", link: "https://pan.baidu.com/s/1KleDO5J7RknbIHENgtG9UA" }] },
-            { id: "oncepower", name: "OncePower", description: "批量重命名工具", category: "PC分享", typeLabel: "PC分享", updatedDate: "2026-07-20", shares: [{ fileName: "OncePower-v3.1.3-Windows-x64-Portable.zip", link: "https://pointers.lanzouu.com/iTApv3uyweva" }] },
-            { id: "audiovisual", name: "AudioVisual", description: "顶级影视破解程序", category: "PC分享", typeLabel: "PC分享", updatedDate: "2026-07-20", shares: [{ fileName: "AudioVisual-1.0.9-x64.exe", link: "https://pointers.lanzouu.com/iQZ4B3uy9x8d" }] },
-            { id: "focusee", name: "Focusee", description: "录屏软件第一梯队", category: "PC分享", typeLabel: "PC分享", updatedDate: "2026-07-20", shares: [{ fileName: "focusee-net-v2-setup.exe", link: "https://pointers.lanzouu.com/iw3sy3uy9spa" }] },
-            { id: "purelive", name: "PureLive", description: "这是一款可以直连并优化网络平台直播的软件", category: "PC分享", typeLabel: "PC分享", updatedDate: "2026-07-20", shares: [{ fileName: "PureLive-2.0.18+29-windows-x64-setup.exe", link: "https://pointers.lanzouu.com/is50p3uy9sch" }] },
-            { id: "single_file_maker", name: "单文件制作工具", description: "极简单文件制作工具", category: "PC分享", typeLabel: "PC分享", updatedDate: "2026-07-20", shares: [{ fileName: "单文件制作工具 7.0.2.38_x86_x64.zip", link: "https://pointers.lanzouu.com/itQWg3uy9nyj" }] },
-            { id: "zrenamer", name: "zRenamer", description: "批量重命名工具", category: "PC分享", typeLabel: "PC分享", updatedDate: "2026-07-20", shares: [{ fileName: "zRenamer.zip", link: "https://pointers.lanzouu.com/iZgKZ3uy9n8d" }] },
-            { id: "xunlei", name: "迅雷", description: "Windows版迅雷年SVIP10破解，可登录账号", category: "PC分享", typeLabel: "PC分享", updatedDate: "2026-07-20", shares: [{ fileName: "迅雷v11.1.12.1692.zip", link: "https://pointers.lanzouu.com/iU6JE3uy9myd" }] },
-            { id: "qwen3_tts", name: "Qwen3-TTS", description: "AI音频生成工具", category: "AI", typeLabel: "AI", updatedDate: "2026-06-30", shares: [{ fileName: "Qwen3-TTS-Lunar-2026-05-24.7z", link: "https://pan.baidu.com/s/1whmQXb6rNu2PpdHBpTMtwQ" }] },
-            { id: "llama_b10103", name: "llama.cpp", description: "AI大语言模型运行框架，本站综合评估最优（支持多模态启用）", category: "AI", typeLabel: "AI", updatedDate: "2026-07-27", shares: [{ fileName: "llama.cpp", link: "https://pan.baidu.com/s/1bEEXNGIpNxKV7YAKQtKnjw" }] },
-            { id: "ollama", name: "Ollama", description: "Ollama客户端安装程序", category: "AI", typeLabel: "AI", updatedDate: "2026-06-30", shares: [{ fileName: "OllamaSetup.exe", link: "https://pan.baidu.com/s/15Sv8S7PqghxmMSxLSa-4Yg" }] },
-            { id: "qwen3_6_35b", name: "Qwen3.6-35B-A3B-Uncensored", description: "测试环境：轻薄型笔记本16G运行内存+512G固态硬盘（纯核显！！！）", category: "AI", typeLabel: "AI", updatedDate: "2026-06-30", shares: [{ fileName: "Qwen3.6-35B-A3B-Uncensored（16G运行内存版本）", link: "https://pan.baidu.com/s/1A8i32iPF9T4R5kQYN1gsDw" }] },
-            { id: "gemma4_26b", name: "Gemma4-26B-A4B-Uncensored", description: "测试环境：轻薄型笔记本16G运行内存+512G固态硬盘（纯核显！！！）", category: "AI", typeLabel: "AI", updatedDate: "2026-07-01", shares: [{ fileName: "Gemma4-26B-A4B-Uncensored（16G运行内存版本）", link: "https://pan.baidu.com/s/1eaVT-0bs7BncZdM9fZ9w2A" }] },
-            { id: "qwythos_9b", name: "Qwythos-9B", description: "测试环境：轻薄型笔记本16G运行内存+512G固态硬盘（纯核显！！！）", category: "AI", typeLabel: "AI", updatedDate: "2026-07-01", shares: [{ fileName: "Qwythos-9B（16G运行内存版本）", link: "https://pan.baidu.com/s/12QobdXaFySsP1JgM9CDvbg" }] },
-            { id: "gemma4_e2b", name: "Gemma-4-E2B-Uncensored", description: "测试环境：轻薄型笔记本16G运行内存+512G固态硬盘（纯核显！！！）", category: "AI", typeLabel: "AI", updatedDate: "2026-07-01", shares: [{ fileName: "Gemma-4-E2B-Uncensored（16G运行内存版本）", link: "https://pan.baidu.com/s/1kFECpP-mMKbzkaW9h5R1yg" }] },
-            { id: "gemma4_e4b", name: "Gemma-4-E4B-Uncensored", description: "测试环境：轻薄型笔记本16G运行内存+512G固态磁盘（纯核显！！！）", category: "AI", typeLabel: "AI", updatedDate: "2026-07-01", shares: [{ fileName: "Gemma-4-E4B-Uncensored（16G运行内存版本）", link: "https://pan.baidu.com/s/1SNJQtgV3O0FPzZ0Sj1xPig" }] },
-            { id: "minicpm5_1b_f16", name: "MiniCPM5-1B-F16", description: "测试环境：轻薄型笔记本16G运行内存+512G固态硬盘（纯核显！！！）", category: "AI", typeLabel: "AI", updatedDate: "2026-07-27", shares: [{ fileName: "MiniCPM5-1B-F16（16GB运行内存版本）", link: "https://pan.baidu.com/s/1DHEDL9nCVXW5wwFgc_gEWw" }] },
-            { id: "yiqikan", name: "一起看", description: "无视所有的广告，这是本站作者认证最强可以看全网影视的Android应用程序", category: "Android分享", typeLabel: "Android分享", updatedDate: "2026-07-24", shares: [{ fileName: "一起看_v1.3.53.apk", link: "https://pointers.lanzouu.com/iALbp3yd9zpa" }] },
-            { id: "qingting_music_android", name: "青听音乐Android", description: "这是本站作者认证的最强音乐Android软件", category: "Android分享", typeLabel: "Android分享", updatedDate: "2026-08-06", shares: [{ fileName: "青听音乐_v1.3.8.apk", link: "https://pointers.lanzouu.com/i5CX840synoj" }] },
-            { id: "qingting_music_windows", name: "青听音乐Windows", description: "这是本站作者认证的最强音乐Windows软件", category: "PC分享", typeLabel: "PC分享", updatedDate: "2026-08-06", shares: [{ fileName: "青听音乐-Windows-1.0.2-Setup.exe", link: "https://pan.baidu.com/s/12EhnyceJz7i1BKO43CUlHw" }] },
-            { id: "file_splitter", name: "文件分割", description: "分割、合并资源的实用工具", category: "PC分享", typeLabel: "PC分享", updatedDate: "2026-08-06", shares: [{ fileName: "文件分割 - zip2.0 exe.zip", link: "https://pointers.lanzouu.com/iddjn40szx6h" }] },
-            { id: "chuncui_live", name: "纯粹直播app-arm64-v8a-release.apk", description: "这是一款可以直连并优化网络平台直播的Android的软件", category: "Android分享", typeLabel: "Android分享", updatedDate: "2026-06-30", shares: [{ fileName: "纯粹直播app-arm64-v8a-release.apk", link: "https://pointers.lanzouu.com/ihnyO3trac0h" }] },
-            { id: "windows11_exp", name: "Windows11_2.0.apk", description: "这是一款体验Windows11的简单Android软件（并不是Windows系统！！！也不是虚拟机！！！）", category: "Android分享", typeLabel: "Android分享", updatedDate: "2026-06-30", shares: [{ fileName: "Windows11_2.0.apk", link: "https://pointers.lanzouu.com/iRvHl3tra5za" }] },
-            { id: "webcat", name: "WebCat_5.21.apk", description: "这是一款可以写代码、并打包的Android软件", category: "Android分享", typeLabel: "Android分享", updatedDate: "2026-06-30", shares: [{ fileName: "WebCat_5.21.apk", link: "https://pointers.lanzouu.com/iQN633tra3fi" }] },
-            { id: "appshare", name: "AppShare", description: "这是一款面向Android的第三方应用分享聚合平台", category: "Android分享", typeLabel: "Android分享", updatedDate: "2026-07-24", shares: [{ fileName: "AppShare_v5.1.4.apk", link: "https://pointers.lanzouu.com/ipZ2z3yda6ah" }] },
-            { id: "audio_editor", name: "音频编辑工具箱_1.8.apk", description: "这是本站作者认证的最强音频处理工具", category: "Android分享", typeLabel: "Android分享", updatedDate: "2026-06-30", shares: [{ fileName: "音频编辑工具箱_1.8.apk", link: "https://pointers.lanzouu.com/iyy6p3tr9zhg" }] },
-            { id: "win_xp_x64", name: "Windows XP x64", description: "Windows XP系统的64位版本没有在中国大陆发布，英语版本附加中文语言包", category: "系统", typeLabel: "系统", updatedDate: "2026-07-01", shares: [{ fileName: "Windows XP x64 English", link: "https://pan.baidu.com/s/1hU4CdyePWRI-Jr_emYetEw" }] },
-            { id: "win7_x64_ultimate", name: "Windows 7 x64旗舰版", description: "Windows 7原版镜像", category: "系统", typeLabel: "系统", updatedDate: "2026-07-01", shares: [{ fileName: "Windows 7 x64旗舰版.iso", link: "https://pan.baidu.com/s/1zsPkPPn7ReGTZLSRRsBpiA" }] },
-            { id: "macos_ventura", name: "macOS Ventura 13.7.8 (22H730) MH.iso", description: "原版镜像：Apple macOS系统适配到VMware虚拟机的最佳版本", category: "系统", typeLabel: "系统", updatedDate: "2026-07-01", shares: [{ fileName: "macOS Ventura 13.7.8 (22H730) MH.iso", link: "https://pan.baidu.com/s/1Y7kfqD6PP_C6OFjJN0T_4Q" }] },
-            { id: "win10_ent_22h2", name: "Windows 10 企业版 22H2 x64", description: "原版镜像：Windows 10 的最终版本", category: "系统", typeLabel: "系统", updatedDate: "2026-07-01", shares: [{ fileName: "Windows 10 企业版 22H2 x64.iso", link: "https://pan.baidu.com/s/1S43Yeta4oKVxlEXhmZScpw" }] },
-            { id: "win11_ent_26h1", name: "Windows 11 企业版 26H1 x64", description: "Windows 11 最新版本的原版镜像", category: "系统", typeLabel: "系统", updatedDate: "2026-07-01", shares: [{ fileName: "Windows 11 企业版 26H1 x64.iso", link: "https://pan.baidu.com/s/1LSVxOjb9q_yZpDNpA0POSA" }] },
-            { id: "android_installer", name: "Android原版安装程序", description: "跳过系统检测，替换Android原生安装程序（ < Android 15版本）", category: "Android高级", typeLabel: "Android高级", updatedDate: "2026-07-02", shares: [{ fileName: "CrossProfileTestApp.apk", link: "https://pointers.lanzouu.com/iu3IO3tuvire" }] },
-            { id: "battery_recorder", name: "BatteryRecorder", description: "Android电池监控程序", category: "Android高级", typeLabel: "Android高级", updatedDate: "2026-08-06", shares: [{ fileName: "batteryrecorder-v2.2.0-release-foss.apk", link: "https://pointers.lanzouu.com/iKdXj40t317a" }] },
-            { id: "black_house", name: "小黑屋", description: "强行压制Android应用进程", category: "Android高级", typeLabel: "Android高级", updatedDate: "2026-07-02", shares: [{ fileName: "小黑屋_1.9.18c.apk", link: "https://pointers.lanzouu.com/igq7t3tuvdgd" }] },
-            { id: "qingzhuo", name: "清浊", description: "Android最强清理程序", category: "Android高级", typeLabel: "Android高级", updatedDate: "2026-07-02", shares: [{ fileName: "清浊_2.1.6.apk", link: "https://pointers.lanzouu.com/iVmCJ3tuvcde" }] },
-            { id: "huan_lab", name: "幻·实验室", description: "Android系统优化工具TO梯队", category: "Android高级", typeLabel: "Android高级", updatedDate: "2026-07-02", shares: [{ fileName: "幻·实验室_4.6.3.apk", link: "https://pointers.lanzouu.com/iBDO23tuvbmh" }] },
-            { id: "zhangsan_tool", name: "张三工具箱", description: "轻量化Android系统优化工具箱", category: "Android高级", typeLabel: "Android高级", updatedDate: "2026-07-02", shares: [{ fileName: "zhang3tool_1.3.apk", link: "https://pointers.lanzouu.com/iS5bu3tuv4xg" }] },
-            { id: "stellar", name: "Stellar", description: "shizuku上替//Android顶级ADB权限管理器", category: "Android高级", typeLabel: "Android高级", updatedDate: "2026-08-06", shares: [{ fileName: "Stellar_v1.0.19.apk", link: "https://pointers.lanzouu.com/iycSE40t405i" }] },
-            { id: "shizuku", name: "Shizuku", description: "Android顶级ADB权限管理器", category: "Android高级", typeLabel: "Android高级", updatedDate: "2026-07-02", shares: [{ fileName: "shizuku-v13.6.0.r1086.2650830c-release.apk", link: "https://pointers.lanzouu.com/i1Bkl3tuv48b" }] },
-            { id: "scene", name: "Scene", description: "Android系统多功能工具箱", category: "Android高级", typeLabel: "Android高级", updatedDate: "2026-07-20", shares: [{ fileName: "scene_9.3.8.apk", link: "https://pointers.lanzouu.com/i4b1I3wif0uj" }] },
-            { id: "mt_manager", name: "MT管理器", description: "顶级全能Android文件管理与APK逆向修改工具", category: "Android高级", typeLabel: "Android高级", updatedDate: "2026-07-02", shares: [{ fileName: "mt.vip.apk", link: "https://pointers.lanzouu.com/isyTF3tuuzad" }] },
-            { id: "kbattery", name: "kbattery", description: "Android系统优化工具", category: "Android高级", typeLabel: "Android高级", updatedDate: "2026-07-02", shares: [{ fileName: "kbattery_1.0.apk", link: "https://pointers.lanzouu.com/i6IS43tuuuoh" }] },
-            { id: "gkd", name: "GKD", description: "超越李跳跳的顶级Android跳广告应用程序", category: "Android高级", typeLabel: "Android高级", updatedDate: "2026-07-05", shares: [{ fileName: "GKD_1.12.1.apk", link: "https://pointers.lanzouu.com/i6PhO3tuuqxc" }, { fileName: "GKD规则套装", link: "https://pointers.lanzouu.com/iZCQB3ulez2b" }] },
-            { id: "new_tuba_toolbox", name: "新图吧工具箱", description: "WinUI3版本", category: "PC高级", typeLabel: "PC高级", updatedDate: "2026-07-07", shares: [{ fileName: "新图吧工具箱", link: "https://pan.baidu.com/s/1fOWHkmZol_RLWrCP17oe0w" }] },
-            { id: "windhawk", name: "Windhawk", description: "顶级开源Windows定制工具", category: "PC高级", typeLabel: "PC高级", updatedDate: "2026-07-07", shares: [{ fileName: "Windhawk", link: "https://pan.baidu.com/s/1J_N1etDJFWcJMvI-0sRdbw" }] },
-            { id: "diskgenius", name: "DiskGenius便携双版本", description: "顶级磁盘管理工具", category: "PC高级", typeLabel: "PC高级", updatedDate: "2026-07-24", shares: [{ fileName: "DiskGenius_x64.zip", link: "https://pointers.lanzouu.com/iwdo93ydnt4h" }, { fileName: "DiskGenius专业版.7z", link: "https://pointers.lanzouu.com/iSC153uyvpwb" }] },
-            { id: "bandizip", name: "Bandizip", description: "解/压缩软件御三家之一，无广告已解锁", category: "PC高级", typeLabel: "PC高级", updatedDate: "2026-07-24", shares: [{ fileName: "Bandizip-Professional-7.43-x64-Portable.zip", link: "https://pointers.lanzouu.com/iUwv43uyaxcd" }, { fileName: "Bandizip_7.40.exe", link: "https://pointers.lanzouu.com/imrMo3uyb64j" }] },
-            { id: "ultraiso", name: "UltraISO", description: "软碟通，顶级专业Windows光盘映像文件处理工具", category: "PC高级", typeLabel: "PC高级", updatedDate: "2026-07-24", shares: [{ fileName: "UltraISO.zip", link: "https://pointers.lanzouu.com/inhu83ydkndc" }] },
-            { id: "dismplus", name: "Dism++", description: "顶级开源Windows系统维护工具", category: "PC高级", typeLabel: "PC高级", updatedDate: "2026-07-24", shares: [{ fileName: "Dism++ 10.1.1002.1.zip", link: "https://pointers.lanzouu.com/iIrdh3uyayli" }] },
-            { id: "hibit", name: "HiBitUninstaller", description: "顶级卸载及垃圾清理工具", category: "PC高级", typeLabel: "PC高级", updatedDate: "2026-07-24", shares: [{ fileName: "HiBitUninstaller-Portable-4.0.10.zip", link: "https://pointers.lanzouu.com/ien4H3uyawni" }, { fileName: "HiBitUninstaller-setup-4.0.10.exe", link: "https://pointers.lanzouu.com/i6UOE3ydp9yj" }] },
-            { id: "winrar", name: "WinRAR", description: "解/压缩软件御三家之一，无广告已解锁", category: "PC高级", typeLabel: "PC高级", updatedDate: "2026-07-24", shares: [{ fileName: "WinRAR7.11_64.exe", link: "https://pointers.lanzouu.com/iGZdv3ydqirc" }] },
-            { id: "anyburn", name: "AnyBurn", description: "顶级光盘镜像处理工具", category: "PC高级", typeLabel: "PC高级", updatedDate: "2026-07-24", shares: [{ fileName: "AnyBurn Pro.zip", link: "https://pointers.lanzouu.com/ibAPd3uyaw9e" }, { fileName: "AnyBurn.zip", link: "https://pointers.lanzouu.com/iQ1BH3uyav5e" }] },
-            { id: "sevenzip", name: "7-zip", description: "解/压缩软件御三家之一", category: "PC高级", typeLabel: "PC高级", updatedDate: "2026-07-24", shares: [{ fileName: "7z2602-x64.exe", link: "https://pointers.lanzouu.com/iIYq03ydd44h" }] },
-            { id: "python310", name: "python-3.10.0-amd64.exe", description: "编程语言“Python”3.10版本", category: "PC高级", typeLabel: "PC高级", updatedDate: "2026-07-24", shares: [{ fileName: "python-3.10.0-amd64.exe", link: "https://pointers.lanzouu.com/imLlB3uyb5ji" }] },
-            { id: "heu_kms", name: "HEU_KMS_Activator_42.0.1.exe", description: "Windows、Office激活工具", category: "PC高级", typeLabel: "PC高级", updatedDate: "2026-07-24", shares: [{ fileName: "HEU_KMS_Activator_42.0.1.exe", link: "https://pointers.lanzouu.com/iciV53uyb3zc" }] },
-            { id: "cmd_activator", name: "CMD命令行脚本激活工具", description: "Windows、Office激活工具", category: "PC高级", typeLabel: "PC高级", updatedDate: "2026-07-24", shares: [{ fileName: "CMD命令行脚本激活工具.zip", link: "https://pointers.lanzouu.com/iPsI83ydf6bi" }] },
-            { id: "rufus", name: "Rufus便携版", description: "启动U盘制作工具免安装", category: "PC高级", typeLabel: "PC高级", updatedDate: "2026-07-24", shares: [{ fileName: "rufus-4.15p.zip", link: "https://pointers.lanzouu.com/ikYKQ3uyaz8b" }] },
-            { id: "gulugulu", name: "咕噜咕噜", description: "免费高画质影视应用，有点吃网络环境。", category: "Android分享", typeLabel: "Android分享", updatedDate: "2026-08-24", shares: [{ fileName: "咕噜咕噜_v2.1.3.apk", link: "https://pointers.lanzouu.com/i112944cetod" }] },
-            { id: "pointers_ai_launcher", name: "Pointers AI Launcher", description: "作者自写llama.cpp框架启动器CMD脚本（全英）", category: "AI", typeLabel: "AI", updatedDate: "2026-08-19", shares: [{ fileName: "Pointers AI Launcher", link: "https://pan.baidu.com/s/1vqkXS893wb6ceDPOBtIkdQ" }] }
-        ];
+        // ════════════════════════════════════════════════════════════
+        // 数据层：MCX 加密容器解码器（与 src/shared/mcx.ts、publish/share.html 同算法同密钥）
+        // 资源数据不再内嵌：运行时从 api 子域拉取 resources.mcx 解密渲染
+        // ════════════════════════════════════════════════════════════
+        var MCX = (function () {
+            var KEY_A = [0x5d,0x97,0xfc,0x2e,0xe7,0xfe,0x17,0x40,0xba,0xf2,0x03,0x0c,0x8a,0x60,0x44,0x63,
+                         0x54,0xa9,0x9f,0x51,0x11,0xf6,0x8c,0xe7,0x38,0xec,0x9e,0x72,0x2b,0x54,0x3e,0x0d]
+            var KEY_B = [0x16,0x25,0x5d,0xa7,0xe1,0x61,0xcf,0x01,0x21,0x1b,0x2b,0xcb,0x71,0x36,0x63,0xec,
+                         0x52,0x01,0x34,0x3b,0x9b,0x79,0xac,0x31,0x07,0x69,0xf6,0xb6,0x3e,0xdb,0x18,0x31]
+            var MAGIC = [0x4d, 0x43, 0x58]
+            var VER = 1
+            var SALT = 16
+            function keyBytes() { return KEY_A.map(function (b, i) { return b ^ KEY_B[i] }) }
+            function fnv1a(bytes) {
+                var h = 0x811c9dc5
+                for (var i = 0; i < bytes.length; i++) { h ^= bytes[i]; h = Math.imul(h, 0x01000193) }
+                return h >>> 0
+            }
+            function keystream(seed, len) {
+                var a = seed >>> 0
+                var out = []
+                for (var i = 0; i < len; i += 4) {
+                    a = (a + 0x6d2b79f5) | 0
+                    var t = Math.imul(a ^ (a >>> 15), 1 | a)
+                    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+                    var w = (t ^ (t >>> 14)) >>> 0
+                    out[i] = (w >>> 24) & 0xff
+                    if (i + 1 < len) out[i + 1] = (w >>> 16) & 0xff
+                    if (i + 2 < len) out[i + 2] = (w >>> 8) & 0xff
+                    if (i + 3 < len) out[i + 3] = w & 0xff
+                }
+                return out
+            }
+            function b64(text) {
+                var clean = text.replace(/[^A-Za-z0-9+/=]/g, '')
+                if (clean.length === 0 || clean.length % 4 !== 0) return null
+                try { return atob(clean) } catch (e) { return null }
+            }
+            return {
+                open: function (text) {
+                    if (typeof text !== 'string') return text
+                    var bin = b64(text)
+                    if (!bin || bin.length < MAGIC.length + 1 + SALT + 1) return text
+                    var bytes = []
+                    for (var i = 0; i < bin.length; i++) bytes.push(bin.charCodeAt(i))
+                    for (var m = 0; m < MAGIC.length; m++) if (bytes[m] !== MAGIC[m]) return text
+                    if (bytes[MAGIC.length] !== VER) return text
+                    var salt = bytes.slice(MAGIC.length + 1, MAGIC.length + 1 + SALT)
+                    var ct = bytes.slice(MAGIC.length + 1 + SALT)
+                    var ks = keystream(fnv1a(keyBytes().concat(salt)), ct.length)
+                    var pt = new Array(ct.length)
+                    for (var j = 0; j < ct.length; j++) pt[j] = ct[j] ^ ks[j]
+                    try { return decodeURIComponent(escape(String.fromCharCode.apply(null, pt))) } catch (e) { return text }
+                }
+            }
+        })()
+
+        // ── 资源数据（运行时拉取：api 子域 resources.mcx；跨域被拦时回落同目录相对路径） ──
+        const RESOURCES_API = 'https://api.pointers-box.cc.cd/box/resources.mcx';
+        let RESOURCES = [];
+        let CATEGORIES = ['全部'];
+
+        function normalizeResource(r) {
+            const shares = (Array.isArray(r.shares) && r.shares.length)
+                ? r.shares.map(s => ({ fileName: s.name || '分享项', link: s.url }))
+                : (Array.isArray(r.links)
+                    ? r.links.map((u, i) => ({ fileName: '分享项 ' + (i + 1), link: u }))
+                    : []);
+            return {
+                id: String(r.id),
+                name: r.name || '',
+                description: r.introduction || '',
+                category: r.category || '',
+                typeLabel: r.category || '',
+                releaseDate: r.release_date || '',
+                lastModified: r.last_modified || '',
+                updatedDate: r.last_modified || r.release_date || '',
+                shares: shares
+            };
+        }
+
+        function fetchMuxedText(url) {
+            return fetch(url, { cache: 'no-cache' })
+                .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); });
+        }
+
+        async function loadResources() {
+            let raw;
+            try {
+                raw = await fetchMuxedText(RESOURCES_API);
+            } catch (e) {
+                // 页面与 api 子域跨域且服务器未开 CORS：回落同目录相对路径（页面部署在 api 子域时生效）
+                raw = await fetchMuxedText('resources.mcx');
+            }
+            const parsed = JSON.parse(MCX.open(raw));
+            const list = Array.isArray(parsed) ? parsed : (parsed && Array.isArray(parsed.resources) ? parsed.resources : []);
+            RESOURCES = list.map(normalizeResource).filter(r => r && r.name);
+            const cats = [];
+            RESOURCES.forEach(r => { if (r.category && cats.indexOf(r.category) === -1) cats.push(r.category); });
+            CATEGORIES = ['全部'].concat(cats);
+            return RESOURCES;
+        }
+
+        function renderLoading() {
+            const c = document.getElementById("resourcesContainer");
+            c.classList.remove('list-mode');
+            c.innerHTML = `<div style="text-align:center; padding:60px;"><div style="font-size:2.4rem;">⏳</div><p style="color:var(--text-muted); margin-top:14px;">${currentLang === 'zh' ? '资源数据加载中…' : 'Loading resources…'}</p></div>`;
+            document.getElementById("statsInfo").innerText = '';
+        }
+
+        function renderLoadError() {
+            const c = document.getElementById("resourcesContainer");
+            c.classList.remove('list-mode');
+            c.innerHTML = `<div style="text-align:center; padding:60px;"><div style="font-size:2.4rem;">💀</div><p style="color:var(--text-muted); margin:14px 0;">${currentLang === 'zh' ? '资源数据加载失败，请检查网络后重试' : 'Failed to load resources. Check your network and retry.'}</p><button id="retryLoadBtn" class="detail-btn" style="border-color:rgba(200,50,80,.5); color:#ff6a8a; background:rgba(200,30,50,.1);">⚰️ ${currentLang === 'zh' ? '重试' : 'Retry'}</button></div>`;
+            document.getElementById("statsInfo").innerText = '';
+            document.getElementById("retryLoadBtn").onclick = () => {
+                renderLoading();
+                loadResources().then(() => { renderSidebar(); renderResources(); }).catch(() => renderLoadError());
+            };
+        }
 
         const VERSION_LOGS = [
             { version: "MLGC20260827", date: "2026.8.27", content: "万鬼同行" },
             { version: "1.0.0", date: "2026.8.27", content: "版本重置\n74个资源共计81分享项\n全局搜索、双语模式、多样式排列" }
         ];
 
-        const CATEGORIES_CN = ["全部", "虚拟机", "自研", "Office", "AI", "系统", "Android高级", "PC高级", "Android分享", "PC分享"];
         const CATEGORY_TRANSLATE = {
             "全部": "All",
             "虚拟机": "Virtual Machines",
@@ -877,10 +919,12 @@
             return dict[key] || key;
         }
 
+        const dateVal = r => { const ts = new Date(r.updatedDate || '').getTime(); return isNaN(ts) ? 0 : ts; };
+
         function getFilteredSorted() {
             let filtered = currentCategory === "全部" ? [...RESOURCES] : RESOURCES.filter(r => r.category === currentCategory);
-            if (currentSort === "date_desc") filtered.sort((a, b) => new Date(b.updatedDate) - new Date(a.updatedDate));
-            else if (currentSort === "date_asc") filtered.sort((a, b) => new Date(a.updatedDate) - new Date(b.updatedDate));
+            if (currentSort === "date_desc") filtered.sort((a, b) => dateVal(b) - dateVal(a));
+            else if (currentSort === "date_asc") filtered.sort((a, b) => dateVal(a) - dateVal(b));
             else if (currentSort === "name_asc") filtered.sort((a, b) => a.name.localeCompare(b.name));
             else if (currentSort === "name_desc") filtered.sort((a, b) => b.name.localeCompare(a.name));
             return filtered;
@@ -889,11 +933,11 @@
         function renderSidebar() {
             const container = document.getElementById("sidebarList");
             const counts = {};
-            CATEGORIES_CN.forEach(cat => {
+            CATEGORIES.forEach(cat => {
                 if (cat === "全部") counts[cat] = RESOURCES.length;
                 else counts[cat] = RESOURCES.filter(r => r.category === cat).length;
             });
-            container.innerHTML = CATEGORIES_CN.map(cat => {
+            container.innerHTML = CATEGORIES.map(cat => {
                 const displayCat = currentLang === 'zh' ? cat : (CATEGORY_TRANSLATE[cat] || cat);
                 return `
                     <div class="sidebar-item ${currentCategory === cat ? 'active' : ''}" data-category="${cat}">
@@ -1019,19 +1063,20 @@
                     </div>
                 `).join('');
             const nameLabel = currentLang === 'zh' ? '名称' : 'Name';
-            const descLabel = currentLang === 'zh' ? '介绍' : 'Description';
-            const typeLabel = currentLang === 'zh' ? '类型标签' : 'Type';
-            const updateLabel = currentLang === 'zh' ? '最终更新' : 'Last Updated';
+            const descLabel = currentLang === 'zh' ? '简介' : 'Description';
+            const catLabel = currentLang === 'zh' ? '分类' : 'Category';
+            const releaseLabel = currentLang === 'zh' ? '发布日期' : 'Release Date';
+            const updateLabel = currentLang === 'zh' ? '最后更新' : 'Last Updated';
             const shareLabel = currentLang === 'zh' ? '分享项' : 'Share Items';
-            const typeDisplay = currentLang === 'zh' ? resource.typeLabel : (CATEGORY_TRANSLATE[resource.typeLabel] || resource.typeLabel);
-            document.getElementById("modalBody").innerHTML = `
-                    <div class="detail-field"><strong>${nameLabel}：</strong> ${escapeHtml(resource.name)}</div>
-                    <div class="detail-field"><strong>${descLabel}：</strong> ${escapeHtml(resource.description)}</div>
-                    <div class="detail-field"><strong>${typeLabel}：</strong> <span class="type-tag" style="background:var(--accent-blue);">${escapeHtml(typeDisplay)}</span></div>
-                    <div class="detail-field"><strong>${updateLabel}：</strong> ${formatDate(resource.updatedDate)}</div>
-                    <div class="detail-field"><strong>${shareLabel}：</strong></div>
-                    <div>${sharesHtml}</div>
-                `;
+            const catDisplay = currentLang === 'zh' ? resource.typeLabel : (CATEGORY_TRANSLATE[resource.typeLabel] || resource.typeLabel);
+            let fieldsHtml = '';
+            fieldsHtml += `<div class="detail-field"><strong>${nameLabel}：</strong> ${escapeHtml(resource.name)}</div>`;
+            fieldsHtml += `<div class="detail-field"><strong>${descLabel}：</strong> ${escapeHtml(resource.description)}</div>`;
+            fieldsHtml += `<div class="detail-field"><strong>${catLabel}：</strong> <span class="type-tag" style="background:var(--accent-blue);">${escapeHtml(catDisplay)}</span></div>`;
+            if (resource.releaseDate) fieldsHtml += `<div class="detail-field"><strong>${releaseLabel}：</strong> ${formatDate(resource.releaseDate)}</div>`;
+            if (resource.lastModified) fieldsHtml += `<div class="detail-field"><strong>${updateLabel}：</strong> ${formatDate(resource.lastModified)}</div>`;
+            fieldsHtml += `<div class="detail-field"><strong>${shareLabel}：</strong></div><div>${sharesHtml}</div>`;
+            document.getElementById("modalBody").innerHTML = fieldsHtml;
             modal.style.display = "flex";
             document.querySelectorAll('.copy-single').forEach(btn => {
                 btn.addEventListener('click', (e) => { e.stopPropagation();
@@ -1331,7 +1376,10 @@
 
             populateNotice();
             renderSidebar();
-            renderResources();
+            renderLoading();
+            loadResources()
+                .then(() => { renderSidebar(); renderResources(); })
+                .catch(() => { CATEGORIES = ['全部']; renderSidebar(); renderLoadError(); });
             document.getElementById("sortSelect").addEventListener("change", (e) => { currentSort = e.target.value;
                 renderResources(); });
             renderVersionLogFull();
@@ -1339,7 +1387,7 @@
             initModals();
             initListMode();
 
-            console.log('✅ Pointers-BOX · 中元鬼节版 已加载 (含检查更新)');
+            console.log('✅ Pointers-BOX · 中元怀旧版 已加载（资源数据走 api 子域 resources.mcx）');
         });
     </script>
 </body>
