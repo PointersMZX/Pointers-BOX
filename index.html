@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <title>Pointers-BOX · 中元</title>
+    <title>Pointers-BOX · 万鬼同行</title>
     <style>
         :root {
             --bg-body: #05050A;
@@ -593,20 +593,6 @@
         </div>
     </div>
 
-    <!-- 更新检查模态框 -->
-    <div class="notice-modal" id="updateModal">
-        <div class="notice-content">
-            <div class="notice-title" id="updateTitle">检查更新</div>
-            <div class="notice-scroll" style="margin-bottom:20px;">
-                <div id="updateBody" style="color:var(--text-secondary); line-height:1.7;"></div>
-            </div>
-            <div class="notice-footer">
-                <button class="close-modal-btn" id="closeUpdateModalBtn">关闭</button>
-                <button id="updateDownloadBtn" style="background:var(--accent-orange); border:none; border-radius:60px; padding:10px 32px; color:white; font-weight:600; cursor:pointer; display:none;">前往下载</button>
-            </div>
-        </div>
-    </div>
-
     <header class="header glass">
         <div class="title-area"><h1 id="mainTitle">◆ Pointers-BOX</h1></div>
         <div class="header-actions">
@@ -614,8 +600,6 @@
             <button class="icon-btn" id="langToggleBtn">EN</button>
             <button class="icon-btn" id="noticeToggleBtn">📢</button>
             <button class="icon-btn" id="searchBtn">🔍</button>
-            <!-- 新增：检查更新按钮 -->
-            <button class="icon-btn" id="checkUpdateBtn" title="检查更新">🔄</button>
             <a href="#" class="detail-link" id="detailLink">应用详情 ➜</a>
         </div>
     </header>
@@ -697,7 +681,7 @@
         </div>
     </div>
 
-    <footer class="footer"><p id="footerText">© 2026 Pointers. All Rights Reserved.</p></footer>
+    <footer class="footer"><p id="footerText">Copyright © 2026 Pointers-BOX All Rights Reserved</p></footer>
 
     <script>
         // ════════════════════════════════════════════════════════════
@@ -759,14 +743,18 @@
 
         // ── 资源数据（运行时拉取：api 子域 resources.mcx；跨域被拦时回落同目录相对路径） ──
         const RESOURCES_API = 'https://api.pointers-box.cc.cd/box/resources.mcx';
+        // 资源真实链接不再在页面直接暴露：复制/跳转统一走客户端资源分享页（与 src/shared/share.ts 同源），接收方在分享页内领取
+        const SHARE_PAGE_URL = 'https://api.pointers-box.cc.cd/box/share.html';
+        const shareLink = r => SHARE_PAGE_URL + '?id=' + encodeURIComponent(String(r.id));
         let RESOURCES = [];
         let CATEGORIES = ['全部'];
 
         function normalizeResource(r) {
+            const shareUrl = shareLink(r);
             const shares = (Array.isArray(r.shares) && r.shares.length)
-                ? r.shares.map(s => ({ fileName: s.name || '分享项', link: s.url }))
+                ? r.shares.map(s => ({ fileName: s.name || '分享项', link: shareUrl }))
                 : (Array.isArray(r.links)
-                    ? r.links.map((u, i) => ({ fileName: '分享项 ' + (i + 1), link: u }))
+                    ? r.links.map((u, i) => ({ fileName: '分享项 ' + (i + 1), link: shareUrl }))
                     : []);
             return {
                 id: String(r.id),
@@ -840,11 +828,19 @@
         }
 
         // 版本日志：在线时由 loadVersionLogs() 用 api 子域 boxbbgxrz.mcx 实时数据整体替换；
-        // 拉取失败（离线/跨域被拦且无同域文件）回落此兜底——v2.6.0 现行条目 + 本页中元版历史两条
+        // 拉取失败（离线/跨域被拦且无同域文件）时回落此兜底=服务端日志文件当前完整 11 条（发新版后需同步更新）
         const FALLBACK_VERSION_LOGS = [
             { version: "v2.6.0", date: "", content: "【芙蓉星叹】\n- 全新液态玻璃界面：内容卡折射真实背景（非简单磨砂），玻璃零染色纯光学效果，去掉底色填充与流动光晕，侧栏改为正常全高栏\n- 双主题：浅色/深色两套，旧主题自动迁移，强调色两主题通用\n- 分段控件拖动切换：玻璃滑块跟手、预览、吸附\n- 首启引导：新安装分步配置（外观→强调色→下载路径→浏览器偏好→下载历史→更新渠道）\n- 启动字标：Pointers-BOX 全称字标独占展示，主窗就绪后揭示\n- 版本日志内页：点击进内页查看完整日志\n- Linux 版、macOS 版回归，Android APK + 鸿蒙 HAP 同步出\n- 安装包体积压缩（Windows 最高档 7z，Linux 改 xz）\n- 更新系统：网盘更新、新版本弹窗、强制更新、本地用户\n- 开发者模式：两步填空激活，独立于其他设置模块\n- 设置页重做：命名选项一律下拉，用户卡片置顶点入内页，取消全部折叠，关于应用平铺" },
-            { version: "MLGC20260827", date: "2026.8.27", content: "万鬼同行" },
-            { version: "1.0.0", date: "2026.8.27", content: "版本重置\n74个资源共计81分享项\n全局搜索、双语模式、多样式排列" }
+            { version: "v2.5.0", date: "", content: "- 全新液态玻璃界面：全站统一玻璃材质（磨砂、缓缓流动的光影、光斑跟随指针、按钮磁吸）\n- 侧栏与底栏折射质感进一步提升，无 GPU 设备自动回落磨砂玻璃\n- 新增鸿蒙版：手机与 PC 双包\n- Linux 版、macOS 版回归（Apple 芯片 Mac 可直接安装）\n- 安卓版：内置浏览器与下载页重做；安装包按机型架构拆分，下载对应版本直接装\n- 去掉安卓点按高亮与触摸反馈，操作更顺滑\n- 修复主页布局切换器选中高亮不显示的问题" },
+            { version: "v2.4.0", date: "", content: "#至情阴阳#\n· 新增资源分享：资源详情页支持一键分享，对方在手机或电脑上打开分享页即可领取\n· 分享页全新视觉：胶囊液态玻璃风格，动画流畅，支持直接领取资源链接\n· 整体界面视觉升级：主界面升级为胶囊液态玻璃风格，新增页面切换与按钮操作的动效，观感和手感更好\n· 数据文件升级为自有加密格式，提升数据传输安全性\n· 设置页「社区 QQ 群」可直接点击，打开群邀请页\n· 移除「问题反馈」入口，问题反馈请通过社区 QQ 群" },
+            { version: "v2.3.2", date: "", content: "· 下拉刷新已落实：首页下拉重新加载公告、版本日志与资源库，随机推荐随之重抽\n· 设置页新增「版本日志」，完整展示全部版本记录；首页版本卡「全部」一键直达\n· 资源库新增「刷新」按钮，一键获取最新资源库\n· 修复服务器内容更新后刷新可能仍显示旧数据的问题" },
+            { version: "v2.3.1", date: "", content: "#盛世华诞#\n· 主题效果强化：紫金黑新增金色元素（金发丝描边/金色导航/金色辉光），液态玻璃折射与色散更明显\n· 液态玻璃效果全面提升（自定义/纯黑/纯白同样磨砂更足）\n· 「关于应用」页恢复「通用密钥」与「应用简介」显示" },
+            { version: "v2.3.0", date: "", content: "#月满余欢#\n·主题重做为 4 套：紫金黑（默认，液态玻璃常开）、自定义（自选颜色，玻璃可关）、纯黑、纯白（液态玻璃默认关闭）\n·液态玻璃视觉升级：侧栏/底栏新增 GPU 折射玻璃效果，无 GPU 设备自动回落磨砂玻璃\n·平台公告启动即弹窗提醒，重要更新不再错过\n·全新紫金应用图标，安卓开屏同步换新\n·修复首页堆叠模式下「今日推荐」缺失的问题\n·Android：移除内置浏览器，资源链接自动用系统浏览器打开;应用内下载管理取消（下载请在系统浏览器内进行）" },
+            { version: "v2.2.0", date: "", content: "#人间清欢#\n1.首页三种显示模式：堆叠 / 紧密 / 宽展，堆叠模式：卡片重叠成牌组，点 ⟳ 轮转换到下一张；紧密模式按窗口宽度自动调整列数；宽展模式单列宽松\n2.程序体积明显减小，移除启动动画，启动更快\n3.新增链接管理页，首页支持下拉刷新，设置页重排\n4.数据协议升级为 4 个独立文件，应用信息内嵌进程序，离线也能查看基本信息" },
+            { version: "v2.1.0", date: "", content: "#返璞归真#\n新增 3 项功能：\n1.更新渠道双通道：国内镜像（Gitee）/ 全球官方（GitHub）。首次启动弹窗选择，之后可在「设置 → 更新检查」随时更改；Win7 用户更新时自动获取兼容版安装包\n2.后台标签自动休眠：闲置的后台标签自动释放内存，切回时自动重新加载（默认 5 分钟，可在设置中改为 2/5/15 分钟或永不）\n3.Android 检查更新真实可用：按所选渠道获取最新版本号与更新日志\n优化 5 项体验：\n1.全新克制的动效风格：去除全局点击波纹、悬浮流光、回弹过冲，动画统一为平滑缓动；液态玻璃质感更沉稳、更接近原生应用的观感\n2.下拉刷新重写：仅从列表空白处下拉触发，刷新球就住在下拉出来的空白里——彻底告别下拉误触进入详情页；手机端”拉不出来””来回弹眼花”一并修复\n3.资源库排序菜单：加深底色 + 背景模糊，液态玻璃主题下不再透字\n4.后台更省内存：窗口最小化到托盘时自动暂停背景动画；多开标签不再常驻吃内存\n5.系统中文字体栈（微软雅黑/苹方自适应），观感更自然\n修复 3 个问题：\n1.设置页”联合出品”标签错误 → 现已正确显示”通用密钥”\n2.Android 内置浏览器下载四连修：网盘类链接点击无反应（现自动转系统浏览器）、中文文件名乱码、部分站点因缺 User-Agent 被 403、下载完成/失败无提示\n3.资源刷新为覆盖式更新：每次刷新用服务器最新 JSON 整体覆盖本地配置，多次刷新不产生垃圾文件" },
+            { version: "v2.0.0", date: "", content: "#无冕之师#\n新增6项功能：\n1.资源可收藏：卡片星标 + 首页”我的收藏”区 + 资源库筛选；\n2.下载系统通知：完成/失败时弹系统通知，点击跳转下载页\n3.浏览器右键逃生口：右键菜单”用系统浏览器打开”（风险 R6 方案落地）\n4.配置导出/导入：一键迁移主题/路径/收藏\n5.下载历史（默认关闭）：设置页开关开启后可查看历史记录\n6.浏览器多标签：新建/关闭/拖拽排序，每个标签独立常驻\n修复v2.0.0-Beta的漏洞：\n1.版本显示统一使用本地版本号（不再显示远程 Beta）\n2.修复多标签切换时 webview 未就绪导致的崩溃" },
+            { version: "v2.0.0-Beta", date: "", content: "客户端由网站转型全面落地，抛离简陋“本地网页打包”" },
+            { version: "v1.0.0", date: "", content: "#万鬼同行#\n中元节特别版本\n启动客户端转型计划\n重置版本号" },
         ];
         let VERSION_LOGS = FALLBACK_VERSION_LOGS;
 
@@ -891,7 +887,7 @@
                 versionLog: "◈ 客户端版本更新日志",
                 currentVersion: "当前版本",
                 manual: "📥 网盘下载",
-                footer: "© 2026 Pointers. All Rights Reserved.",
+                footer: "Copyright © 2026 Pointers-BOX All Rights Reserved",
                 noticeTitle: "◆ Pointers-BOX 全站公告",
                 changelogTitle: "📋 客户端版本更新日志",
                 noticeBody: `📢 公告 (2026年8月27日)\n#万鬼同行#\n\n在天愿作比翼鸟\n在地愿为连理枝\n生若不能长相守\n逝必共坟永长生\n\n本站所有资源由本站作者亲自测试，无任何风险请放心使用，祝大家资源自由，天天开心。`
@@ -922,7 +918,7 @@
                 versionLog: "◈ Client Version Log",
                 currentVersion: "Current Version",
                 manual: "📥 Netdisk Download",
-                footer: "© 2026 Pointers. All Rights Reserved.",
+                footer: "Copyright © 2026 Pointers-BOX All Rights Reserved",
                 noticeTitle: "◆ Pointers-BOX Announcement",
                 changelogTitle: "📋 Client Changelog (Latest)",
                 noticeBody: `📢 Announcement (August 27, 2026)\n#Ghosts Together#\n\nAll resources have been personally tested and are safe to use. Enjoy your resource freedom!`
@@ -1185,50 +1181,6 @@
             renderVersionLogFull();
         }
 
-        // ========== 新增：检查更新功能 ==========
-        async function checkUpdate() {
-            const modal = document.getElementById('updateModal');
-            const body = document.getElementById('updateBody');
-            const title = document.getElementById('updateTitle');
-            const downloadBtn = document.getElementById('updateDownloadBtn');
-            
-            modal.style.display = 'flex';
-            title.textContent = currentLang === 'zh' ? '检查更新中...' : 'Checking for updates...';
-            body.innerHTML = '<span style="opacity:0.6;">⏳ 正在获取最新版本信息...</span>';
-            downloadBtn.style.display = 'none';
-
-            try {
-                const response = await fetch('https://api.github.com/repos/PointersMZX/Pointers-BOX/releases/latest', {
-                    headers: { 'Accept': 'application/vnd.github.v3+json' }
-                });
-                if (!response.ok) throw new Error('API请求失败');
-                const data = await response.json();
-                const latestVersion = data.tag_name || data.name;
-                const currentVersion = VERSION_LOGS[0].version;
-                const isUpdate = latestVersion !== currentVersion;
-                let bodyText = '';
-                if (isUpdate) {
-                    bodyText = `<p>📢 ${currentLang === 'zh' ? '发现新版本' : 'New version available'}: <strong>${latestVersion}</strong></p>`;
-                    if (data.body) {
-                        bodyText += `<div style="background:rgba(0,0,0,0.1); border-radius:16px; padding:16px; margin-top:12px; white-space:pre-line;">${data.body}</div>`;
-                    }
-                    if (data.html_url) {
-                        downloadBtn.style.display = 'inline-block';
-                        downloadBtn.onclick = () => window.open(data.html_url, '_blank');
-                    }
-                } else {
-                    bodyText = `<p>✅ ${currentLang === 'zh' ? '当前已是最新版本' : 'You are using the latest version'}</p>`;
-                    downloadBtn.style.display = 'none';
-                }
-                title.textContent = currentLang === 'zh' ? '检查更新' : 'Check for Updates';
-                body.innerHTML = bodyText;
-            } catch (error) {
-                title.textContent = currentLang === 'zh' ? '检查更新失败' : 'Update check failed';
-                body.innerHTML = `<p>❌ ${currentLang === 'zh' ? '无法获取更新信息，请稍后重试' : 'Failed to fetch update info, please try again later'}</p>`;
-                downloadBtn.style.display = 'none';
-            }
-        }
-
         function toggleLang() {
             currentLang = currentLang === 'zh' ? 'en' : 'zh';
             const btn = document.getElementById('langToggleBtn');
@@ -1342,26 +1294,6 @@
                     }
                 });
             }
-
-            // ========== 新增：更新模态框绑定 ==========
-            const updateModal = document.getElementById('updateModal');
-            const closeUpdateBtn = document.getElementById('closeUpdateModalBtn');
-            const checkUpdateBtn = document.getElementById('checkUpdateBtn');
-            if (checkUpdateBtn) {
-                checkUpdateBtn.addEventListener('click', checkUpdate);
-            }
-            if (closeUpdateBtn) {
-                closeUpdateBtn.addEventListener('click', () => {
-                    updateModal.style.display = 'none';
-                });
-            }
-            if (updateModal) {
-                updateModal.addEventListener('click', (e) => {
-                    if (e.target === updateModal) {
-                        updateModal.style.display = 'none';
-                    }
-                });
-            }
         }
 
         function initListMode() {
@@ -1407,7 +1339,24 @@
             initModals();
             initListMode();
 
-            console.log('✅ Pointers-BOX · 中元怀旧版 已加载（资源数据走 api 子域 resources.mcx）');
+            // 弹窗打开期间锁掉背景滚动（隐藏 Windows 经典滚动条沟槽，遮罩得以全幅覆盖，
+            // 修复浅色模式下弹窗右侧/底部透出白色滚动条白条的问题）
+            const lockableModals = ['resourceDetailModal', 'appDetailModal', 'searchModal', 'noticeModal'];
+            function refreshScrollLock() {
+                const anyOpen = lockableModals.some(id => {
+                    const m = document.getElementById(id);
+                    return m && getComputedStyle(m).display !== 'none';
+                });
+                document.documentElement.style.overflow = anyOpen ? 'hidden' : '';
+            }
+            const lockObserver = new MutationObserver(refreshScrollLock);
+            lockableModals.forEach(id => {
+                const m = document.getElementById(id);
+                if (m) lockObserver.observe(m, { attributes: true, attributeFilter: ['style', 'class'] });
+            });
+            refreshScrollLock();
+
+            console.log('✅ Pointers-BOX · 万鬼同行怀旧版 已加载（资源数据走 api 子域 resources.mcx）');
         });
     </script>
 </body>
