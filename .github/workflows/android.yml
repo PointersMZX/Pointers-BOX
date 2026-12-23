@@ -83,19 +83,6 @@ jobs:
             mv "$f" "$out"
           done
           ls -la
-      - name: Dump failure logs to ci-logs branch
-        if: failure()
-        shell: bash
-        run: |
-          git config user.email "ci@pointers.local"
-          git config user.name "ci-bot"
-          git fetch origin main --depth 1
-          git checkout -B ci-logs origin/main
-          mkdir -p logs
-          cp -f install.log webbuild.log capsync.log gradle.log logs/ 2>/dev/null || true
-          git add -A logs
-          git commit -m "ci log dump: android run ${{ github.run_id }}" || true
-          git push origin ci-logs
       - name: Attach APK to release
         uses: softprops/action-gh-release@v2
         with:
