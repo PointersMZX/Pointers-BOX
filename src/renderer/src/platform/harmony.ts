@@ -35,7 +35,7 @@ const LINKS_KEY = 'pbox-harmony-user-links'
 // 鸿蒙侧下载目录为展示值（下载能力为后续原生桥增量）
 const DEFAULT_HARMONY_DOWNLOAD_DIR = '/storage/emulated/0/Download'
 /** 鸿蒙壳版本（与 harmony/AppScope/app.json5 versionName 同步维护） */
-export const HARMONY_APP_VERSION = '2.6.0'
+export const HARMONY_APP_VERSION = '2.7.0'
 
 function lsGet(key: string): string | null {
   try {
@@ -271,4 +271,47 @@ export function harmonyOnDownloadEvent(cb: (e: DownloadEvent) => void): () => vo
 export function harmonyRestoreData(_target: RestoreTarget): Promise<boolean> {
   void _target
   return Promise.resolve(false)
+}
+
+// ═══════════════ 账号系统远程密钥件（v2.7.0，§6.6 尽力而为）═══════════════
+// 鸿蒙壳纯 Web 环境：白名单 + 超时 + 上限（走原生桥或 fetch 兜底；CORS 受限时返回 ok:false 回落缓存）
+import { FETCH_MAX_BYTES, FETCH_TIMEOUT, KEY_URL, VIP_URL } from '../../../shared/account'
+
+function harmonyIsAllowedKeyUrl(url: string): boolean {
+  if (url === KEY_URL || url === VIP_URL) return true
+  try {
+    const u = new URL(url)
+    return u.hostname === '127.0.0.1' || u.hostname === 'localhost'
+  } catch {
+    return false
+  }
+}
+
+export async function harmonyFetchMuxed(url: string): Promise<{ text: string; ok: boolean }> {
+  if (!harmonyIsAllowedKeyUrl(url)) return { ok: false, text: '' }
+  try {
+    const win = window as unknown as {
+      __pboxNative?: {
+        fetchText?: (u: string) => Promise<string>
+      }
+    }
+    let text = ''
+    if (win.__pboxNative && typeof win.__pboxNative.fetchText === 'function') {
+      text = await win.__pboxNative.fetchText(url)
+    } else {
+      const ctrl = new AbortController()
+      const timer = setTimeout(() => ctrl.abort(), FETCH_TIMEOUT)
+      try {
+        const res = await fetch(url, { cache: 'no-cache', signal: ctrl.signal })
+        if (res.status < 200 || res.status >= 300) return { ok: false, text: '' }
+        text = await res.text()
+      } finally {
+        clearTimeout(timer)
+      }
+    }
+    if (text.length > FETCH_MAX_BYTES) return { ok: false, text: '' }
+    return { ok: true, text }
+  } catch {
+    return { ok: false, text: '' }
+  }
 }

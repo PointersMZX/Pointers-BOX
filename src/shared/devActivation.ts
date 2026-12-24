@@ -1,17 +1,20 @@
-// 开发者模式激活/验证（v2.6.0 草稿第 9 条 + 第 7 条开发者测试，合并为同一能力）：
-// 激活 = 8 字密码（罗曹甘李王胡周戴）+ 随机题目（八个字中选一个代表谁）校验，答对即激活；
-// 开发者模式开启后，第 7 条强制更新弹窗的「开发者测试」可复用该激活直接跳过更新。
-export const DEV_ACTIVATION_CODE = '罗曹甘李王胡周戴'
+// 开发者模式（Root 权限）两步激活（v2.7.0 按账号系统规范 §5.3）：
+// 第 1 步：数据文件 passwords.mcx 里的 Root 当期密码（服务端可轮换，非写死；由 accountStore.activate 处理）。
+// 第 2 步：随机填空「X 代表哪一位？请输入完整姓名」（9 题池，故意不做选择题避免送答案）。
+// 必须答对第 1 步才能看到第 2 步；dev 权限一次永久、可由开发者手动关闭。
+// 参考实现：甘露影视 dev-activation.js（同 9 人名单）。
 
-/** 八个字 → 对应的八位成员（随机题选项） */
 export interface DevRole {
   char: string
   label: string
 }
+
+/** 九个成员（第 2 步随机题池；「邓」在「甘」后，全名 邓雨嘉） */
 export const DEV_ROLES: DevRole[] = [
   { char: '罗', label: '罗以澄' },
   { char: '曹', label: '曹芷荧' },
   { char: '甘', label: '甘晞彤' },
+  { char: '邓', label: '邓雨嘉' },
   { char: '李', label: '李文馨' },
   { char: '王', label: '王雨欣' },
   { char: '胡', label: '胡清瑶' },
@@ -19,22 +22,20 @@ export const DEV_ROLES: DevRole[] = [
   { char: '戴', label: '戴千珺' }
 ]
 
-/** 随机抽一个字作为题目对象（含正确答案 label） */
+/** 随机抽一个成员作为第 2 步题目（含正确答案 label） */
 export function devQuestion(): {
   question: string
-  options: { value: string; label: string }[]
   expectedLabel: string
 } {
   const r = DEV_ROLES[Math.floor(Math.random() * DEV_ROLES.length)]
-  if (!r) return { question: '', options: [], expectedLabel: '' }
+  if (!r) return { question: '', expectedLabel: '' }
   return {
-    question: `${r.char} 代表哪一位？`,
-    options: DEV_ROLES.map((x) => ({ value: x.label, label: x.label })),
+    question: `「${r.char}」代表哪一位？请输入完整姓名。`,
     expectedLabel: r.label
   }
 }
 
-/** 验证密码 + 答案：密码须为 8 字口令，答案须等于随机题的正确答案 */
-export function verifyDevActivation(password: string, answer: string, expectedLabel: string): boolean {
-  return password === DEV_ACTIVATION_CODE && answer === expectedLabel
+/** 第 2 步答案校验：姓名须等于随机题正确答案 */
+export function verifyDevQuestion(answer: string, expectedLabel: string): boolean {
+  return answer.trim() === expectedLabel
 }

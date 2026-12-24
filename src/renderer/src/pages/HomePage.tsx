@@ -91,20 +91,17 @@ function resourceGridColumns(layout: HomeLayout): GridColumns {
   return 1
 }
 
-// ── 液态玻璃卡片容器 ─────────────────────────────────────────────
-// v2.5.0：材质统一走 .pbox-glass（六层配方，玻璃关时自动退化为朴素面板）+
-// .pbox-sheen 流动光泽带（模块级序号自动错相，14s 周期互不重叠）；
-// 悬停反馈 = 描边提亮 + 指针光斑浮现（不再整块换底色，保住玻璃渐变）。
-// tilt：重点卡 3D 微倾（跟随全局 --mx/--my，±2.4°，触屏变量恒 0 天然关闭）
-let sheenSeq = 0
+// ── M3E 卡片容器 ─────────────────────────────────────────────────
+// v2.7.0 M3E：材质统一走 .pbox-glass（M3 色调面：surfaceC + 发丝边 + 海拔投影）；
+// 流动光泽带/指针光斑/3D 微倾已随液态玻璃材质链退役。
+// 悬停反馈 = 描边提亮 + 海拔抬升（.pbox-glass.hoverable）。
 function GlassCard({
   icon,
   title,
   right,
   children,
   noPtr,
-  minH,
-  tilt
+  minH
 }: {
   icon?: React.ReactNode
   title?: string
@@ -112,28 +109,15 @@ function GlassCard({
   children?: React.ReactNode
   noPtr?: boolean
   minH?: string
-  tilt?: boolean
 }) {
-  const sheenDelay = useMemo(() => (sheenSeq++ * 1.75) % 14, [])
   return (
     <Box
       data-no-ptr={noPtr ? true : undefined}
       p={5}
       minH={minH}
-      className="pbox-glass pbox-sheen"
+      className="pbox-glass"
       transition="border-color .2s ease"
       _hover={{ borderColor: 'brand.400' }}
-      style={
-        {
-          ...(tilt
-            ? {
-                transform:
-                  'perspective(900px) rotateX(calc(var(--my, 0) * -2.4deg)) rotateY(calc(var(--mx, 0) * 3.2deg))'
-              }
-            : {}),
-          '--pbox-sheen-delay': `-${sheenDelay.toFixed(2)}s`
-        } as React.CSSProperties
-      }
     >
       {(title || right) && (
         <Flex align="center" justify="space-between" mb={3} gap={3}>
@@ -227,7 +211,7 @@ function StackedDeck({ cards }: { cards: React.ReactNode[] }) {
           borderRadius="full"
           px={3}
           py={1}
-          className="pbox-blur-panel"
+          className="pbox-glass"
           _hover={{ borderColor: 'brand.400' }}
         >
           <Text fontSize="2xs" color="ptextmuted">
@@ -336,7 +320,7 @@ function LayoutSwitcher({
       borderColor="pborder"
       borderRadius="full"
       p={1}
-      className="pbox-blur-panel"
+      className="pbox-glass"
       role="radiogroup"
       aria-label="主页布局"
       _hover={{ borderColor: 'brand.400' }}
@@ -527,7 +511,6 @@ export default function HomePage() {
     <GlassCard
       minH={DECK_MIN_H}
       key="date"
-      tilt
       icon={<FiClock color="var(--pbox-accent)" />}
       title="今日"
      

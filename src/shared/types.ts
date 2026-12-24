@@ -92,12 +92,10 @@ export interface AppConfig {
   downloadDir: string
   /** Android 链接打开方式（v2.5.0）：内置浏览器 / 系统浏览器，默认内置 */
   androidBrowser: AndroidBrowserChoice
-  /** 外观主题（v2.3.0 四主题）：紫金黑（玻璃锁死开）/ 自定义（玻璃可关）/ 纯黑 / 纯白（玻璃默认关） */
+  /** 外观主题（v2.7.0 M3E）：浅色 / 深色（纯白/纯黑基底 + 可自定义强调色） */
   theme: import('./theme').ThemeKey
-  /** 强调色（仅自定义主题可自定义）#rrggbb */
+  /** 强调色（v2.7.0 M3E：两主题均可自定义）#rrggbb */
   accent: string
-  /** 液态玻璃按主题显式开关（v2.3.0）：缺省键 = 用该主题默认（紫金黑锁死，配置被忽略） */
-  liquidGlass?: Partial<Record<import('./theme').ThemeKey, boolean>>
   /** 收藏的资源 id（本地，字符串化；v2.0.0） */
   favorites: string[]
   /** 保留下载历史（默认关闭，与 PRD 4.3 默认约定共存；v2.0.0） */
@@ -114,10 +112,20 @@ export interface AppConfig {
   homeLayout: HomeLayout
   /** 首启引导是否完成（v2.6.0）：旧配置迁移视为 true，仅全新安装为 false */
   onboarded: boolean
-  /** 用户模式（v2.6.0 草稿第 8 条）：本地用户，数据全部本地存储；默认空（新建本地用户） */
+  /** 用户模式（v2.6.0 草稿第 8 条）：本地用户，数据全部本地存储；v2.7.0 起仅用于迁移到 accounts 首账号 */
   localUser: LocalUser
-  /** 开发者模式（v2.6.0 草稿第 9 条）：启用后状态显示「开发者模式」；激活窗口与第 7 条开发者测试共用激活能力 */
+  /** 开发者模式（v2.6.0 草稿第 9 条）：v2.7.0 起仅用于迁移到末账号 perms.dev */
   devMode?: boolean
+
+  // ── 账号系统（v2.7.0，Account-Offline 规范）──
+  /** 全部账号（含未设密码的占位；空数组 = 首启引导触发条件，§7.2） */
+  accounts?: import('./account').Account[]
+  /** 冷启自动登入账号；退出登录清空（§3.2） */
+  lastLogin?: string | null
+  /** 登录页预填账号（§3.2：仅做预填，不做免密直入） */
+  remembered?: string | null
+  /** 远程密钥件本地缓存（§6.7：离线降级；拉取成功写入） */
+  remoteCache?: import('./account').RemoteCache
 }
 
 // ── 下载历史（v2.0.0：默认关闭的开关，开启后记录已完成任务） ───
@@ -256,4 +264,6 @@ export interface PBoxApi {
   onUpdateEvent(cb: (e: UpdateEvent) => void): () => void
   /** v2.4.0 分享功能：复制文本到系统剪贴板（桌面走主进程 clipboard；Android 走原生 Share 插件系统剪贴板） */
   copyText(text: string): Promise<void>
+  /** v2.7.0 账号系统：远程密钥件拉取（白名单 + 10s 超时 + 512KB 上限；失败回落 remoteCache） */
+  fetchMuxed(url: string): Promise<{ text: string; ok: boolean }>
 }

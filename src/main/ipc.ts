@@ -10,10 +10,16 @@ import { hasActiveDownloads, cancelDownload, pauseDownload, resumeDownload } fro
 import { resetBrowserSession } from './sessions'
 import { listHistory, clearHistory } from './history'
 import { checkUpdate, downloadUpdate, installUpdate, invalidateUpdateCache } from './updater'
+import { fetchMuxedText } from './netRequest'
+import { FETCH_MAX_BYTES, FETCH_TIMEOUT, KEY_URL, VIP_URL } from '../shared/account'
 
 export function registerIpcHandlers(): void {
   // 本地应用版本（v2.0.0：状态栏/设置页显示本地版本，而非远程 box.json 的 app_version）
   ipcMain.handle('app:version', () => app.getVersion())
+
+  // 账号系统远程密钥件（v2.7.0，§6.6：白名单 + 10s 超时 + 512KB 上限 + 防 SSRF）
+  // 失败返回 ok:false，渲染层回落 remoteCache；不抛错。
+  ipcMain.handle('mcx:get', (_e, url: unknown) => fetchMuxedText(String(url), [KEY_URL, VIP_URL], FETCH_TIMEOUT, FETCH_MAX_BYTES))
 
   // 数据（M1）
   ipcMain.handle('data:snapshot', () => getSnapshot())

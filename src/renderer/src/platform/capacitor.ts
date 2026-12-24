@@ -41,6 +41,39 @@ function emptyResourceData(): { resources: never[]; version_logs: never[]; annou
 // v2.6.0：导出供 harmony 后端复用（鸿蒙壳为纯 Web 环境，数据构建逻辑与 Android 同构）
 export { buildSnapshot, emptyResourceData }
 
+// ═══════════════ 账号系统远程密钥件（v2.7.0，§6.6）═══════════════
+// Android 侧：白名单 + 10s 超时 + 512KB 上限（防 SSRF/防超长响应）
+import { FETCH_MAX_BYTES, FETCH_TIMEOUT, KEY_URL, VIP_URL } from '../../../shared/account'
+
+function isAllowedKeyUrl(url: string): boolean {
+  if (url === KEY_URL || url === VIP_URL) return true
+  try {
+    const u = new URL(url)
+    return u.hostname === '127.0.0.1' || u.hostname === 'localhost'
+  } catch {
+    return false
+  }
+}
+
+export async function androidFetchMuxed(url: string): Promise<{ text: string; ok: boolean }> {
+  if (!isAllowedKeyUrl(url)) return { ok: false, text: '' }
+  try {
+    const res = await CapacitorHttp.get({
+      url,
+      connectTimeout: FETCH_TIMEOUT,
+      readTimeout: FETCH_TIMEOUT,
+      responseType: 'text'
+    })
+    if (res.status < 200 || res.status >= 300) return { ok: false, text: '' }
+    const data = typeof res.data === 'string' ? res.data : String(res.data ?? '')
+    if (data.length > FETCH_MAX_BYTES) return { ok: false, text: '' }
+    return { ok: true, text: data }
+  } catch {
+    return { ok: false, text: '' }
+  }
+}
+
+
 async function fetchLooseJson(url: string): Promise<unknown> {
   const res = await CapacitorHttp.get({
     url,
@@ -418,7 +451,7 @@ export async function androidCheckUpdate(): Promise<UpdateCheckResult> {
 }
 
 /** Android 应用版本（与 android/app/build.gradle versionName 同步维护） */
-export const ANDROID_APP_VERSION = '2.6.0'
+export const ANDROID_APP_VERSION = '2.7.0'
 
 export function isAndroidNative(): boolean {
   return Capacitor.isNativePlatform()

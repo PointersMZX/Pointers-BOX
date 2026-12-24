@@ -1,5 +1,12 @@
-import type { AndroidBrowserChoice, AppConfig, LocalUser, UpdateChannel, UpdateType } from './types'
-import { DEFAULT_ACCENT, normalizeAccent, normalizeTheme, THEME_KEYS, type ThemeKey } from './theme'
+import type {
+  AndroidBrowserChoice,
+  AppConfig,
+  LocalUser,
+  UpdateChannel,
+  UpdateType
+} from './types'
+import { DEFAULT_ACCENT, normalizeAccent, normalizeTheme } from './theme'
+import { normAccount, type Account, type RemoteCache } from './account'
 import { normalizeHomeLayout, normalizeTabSleepMinutes } from './updateChannels'
 
 // v2.2.0 迁移：存档里等于旧默认的强调色视为“未自定义”，自动跟随新默认
@@ -12,15 +19,20 @@ export function generateLocalUserId(): string {
   return `local_${Date.now().toString(36)}_${localUserIdSeq}`
 }
 
-// 液态玻璃按主题开关归一化（v2.3.0）：仅保留合法主题键的布尔值；zj 锁死开启故剔除
-export function normalizeLiquidGlass(raw: unknown): Partial<Record<ThemeKey, boolean>> | undefined {
-  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return undefined
-  const out: Partial<Record<ThemeKey, boolean>> = {}
-  for (const k of THEME_KEYS) {
-    const v = (raw as Record<string, unknown>)[k]
-    if (typeof v === 'boolean') out[k] = v
+// 账号数组归一化（v2.7.0）：任何来源（磁盘/部分更新）收敛为合法 Account[]
+function normalizeAccounts(raw: unknown): Account[] {
+  if (!Array.isArray(raw)) return []
+  return raw.map((v) => normAccount(v))
+}
+
+// 远程密钥件缓存归一化（§6.7）
+function normalizeRemoteCache(raw: unknown): RemoteCache {
+  const r = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<string, unknown>
+  return {
+    keyText: typeof r['keyText'] === 'string' ? r['keyText'] : '',
+    vipText: typeof r['vipText'] === 'string' ? r['vipText'] : '',
+    at: typeof r['at'] === 'number' ? r['at'] : 0
   }
-  return Object.keys(out).length > 0 ? out : undefined
 }
 
 // 配置归一化：任何来源（磁盘/部分更新）都收敛为合法 AppConfig
@@ -52,10 +64,13 @@ export function normalizeConfig(raw: unknown, defaultDownloadDir: string): AppCo
     r['updateType'] === 'stable' || r['updateType'] === 'test' ? (r['updateType'] as UpdateType) : 'stable'
   const autoCheckUpdate = r['autoCheckUpdate'] === true
   const tabSleepMinutes = normalizeTabSleepMinutes(r['tabSleepMinutes'])
-  // 主页布局（v2.2.0）：堆叠/紧凑/宽展，默认紧凑；非法回退 compact
-  // 液态玻璃按主题开关（v2.3.0）：缺省 = 各主题用自己的默认值
-  const liquidGlass = normalizeLiquidGlass(r['liquidGlass'])
-  // 用户模式（v2.6.0 第 8 条：默认空；本地用户数据全部本地存储，userId 在创建用户时生成）
+  // 主页布局（v2.2.0）：堆叠/紧凑/宽展，默认紧凑
+  // 账号系统（v2.7.0）：多账号 / 冷启自动登入 / 登录页预填 / 远程缓存
+  const accounts = normalizeAccounts(r['accounts'])
+  const lastLogin = typeof r['lastLogin'] === 'string' && r['lastLogin'] !== '' ? r['lastLogin'] : null
+  const remembered = typeof r['remembered'] === 'string' && r['remembered'] !== '' ? r['remembered'] : null
+  const remoteCache = normalizeRemoteCache(r['remoteCache'])
+  // 用户模式（v2.6.0 第 8 条：默认空；v2.7.0 起仅用于迁移，账号资料进 accounts 首账号）
   const localUser: LocalUser = (() => {
     const lu = (r['localUser'] as LocalUser | undefined) ?? {}
     // 仅有字段才做补全；空对象视为默认（localUser:{}）
@@ -85,12 +100,16 @@ export function normalizeConfig(raw: unknown, defaultDownloadDir: string): AppCo
     updateType,
     autoCheckUpdate,
     localUser,
-    // 开发者模式（v2.6.0 第 9 条：默认关闭）
+    // 开发者模式（v2.6.0 第 9 条：默认关闭；v2.7.0 起仅迁移用）
     devMode: r['devMode'] === true,
     // 首启引导（v2.6.0）：字段缺省 = 旧档已用过（视为已完成，不弹引导）；
     // 仅主进程判定为全新安装（config.json 不存在）时写入 false
-    onboarded: r['onboarded'] !== false
+    onboarded: r['onboarded'] !== false,
+    // v2.7.0 账号系统（§7.2）
+    accounts,
+    lastLogin,
+    remembered,
+    remoteCache
   }
-  if (liquidGlass) cfg.liquidGlass = liquidGlass
   return cfg
 }

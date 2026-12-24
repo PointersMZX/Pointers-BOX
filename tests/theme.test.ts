@@ -4,9 +4,7 @@ import {
   canCustomizeAccent,
   DEFAULT_ACCENT,
   DEFAULT_THEME,
-  effectiveLiquidGlass,
   hexToRgb,
-  isGlassLocked,
   isValidHex,
   mixColor,
   normalizeAccent,
@@ -36,19 +34,6 @@ describe('主题键归一化（v2.6.0 深浅双色，默认深色）', () => {
     expect(canCustomizeAccent('light')).toBe(true)
     expect(canCustomizeAccent('dark')).toBe(true)
   })
-})
-
-describe('液态玻璃开关（v2.6.0 全局恒开，开关已删除）', () => {
-  it('全主题锁死开启：任何配置都开', () => {
-    for (const t of ['light', 'dark'] as const) {
-      expect(isGlassLocked(t)).toBe(true)
-      expect(effectiveLiquidGlass(t, undefined)).toBe(true)
-      expect(effectiveLiquidGlass(t, {})).toBe(true)
-      // 旧配置里的显式关闭值不再生效（开关已移除）
-      expect(effectiveLiquidGlass(t, { [t]: false })).toBe(true)
-    }
-  })
-
 })
 
 describe('强调色归一化', () => {

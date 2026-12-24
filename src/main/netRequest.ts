@@ -17,7 +17,8 @@ export interface NetFileResult {
 export function requestText(
   url: string,
   timeoutMs: number,
-  headers?: Record<string, string>
+  headers?: Record<string, string>,
+  maxBytes?: number
 ): Promise<NetTextResult> {
   return new Promise((resolve, reject) => {
     // Electron 22 的 net.request 选项不含 headers，需逐个 setHeader
@@ -41,7 +42,19 @@ export function requestText(
     }
     request.on('response', (response) => {
       const chunks: Buffer[] = []
-      response.on('data', (c: Buffer) => chunks.push(c))
+      let size = 0
+      response.on('data', (c: Buffer) => {
+        // v2.7.0：远程响应上限（防超长响应拖垮内存/防异常文件）
+        if (maxBytes !== undefined) {
+          size += c.length
+          if (size > maxBytes) {
+            request.abort()
+            finish(new Error('响应超过大小上限'))
+            return
+          }
+        }
+        chunks.push(c)
+      })
       response.on('end', () =>
         finish(null, {
           status: response.statusCode ?? 0,
@@ -54,6 +67,41 @@ export function requestText(
     request.end()
   })
 }
+
+// ═══════════════ 账号系统远程密钥件（v2.7.0，§6.6 传输约束）═══════════════
+// 白名单 + 超时 + 上限（防 SSRF）；失败回落 remoteCache 由调用方处理
+export interface MuxedFetchResult {
+  ok: boolean
+  text: string
+}
+
+/** 白名单校验：仅允许远程密钥件端点（本地测试可放宽到 127.0.0.1），防 SSRF */
+export function isAllowedMuxedUrl(url: string, allowed: readonly string[]): boolean {
+  if (allowed.includes(url)) return true
+  try {
+    const u = new URL(url)
+    return u.hostname === '127.0.0.1' || u.hostname === 'localhost'
+  } catch {
+    return false
+  }
+}
+
+export async function fetchMuxedText(
+  url: string,
+  allowed: readonly string[],
+  timeoutMs: number,
+  maxBytes: number
+): Promise<MuxedFetchResult> {
+  if (!isAllowedMuxedUrl(url, allowed)) return { ok: false, text: '' }
+  try {
+    const r = await requestText(url, timeoutMs, undefined, maxBytes)
+    if (r.status < 200 || r.status >= 300) return { ok: false, text: '' }
+    return { ok: true, text: r.text }
+  } catch {
+    return { ok: false, text: '' }
+  }
+}
+
 
 // v2.1.0：二进制文件下载（Gitee 更新包直链），流式写盘 + 进度回调
 export function requestFile(

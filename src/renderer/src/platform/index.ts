@@ -27,7 +27,8 @@ import {
   androidSetConfig,
   androidSetUserLinks,
   androidShareText,
-  androidExportUserLinks
+  androidExportUserLinks,
+  androidFetchMuxed
 } from './capacitor'
 import {
   HARMONY_APP_VERSION,
@@ -41,7 +42,8 @@ import {
   harmonyOnUpdateEvent,
   harmonyRestoreData,
   harmonySetConfig,
-  harmonySetUserLinks
+  harmonySetUserLinks,
+  harmonyFetchMuxed
 } from './harmony'
 
 export function currentPlatform(): AppPlatform {
@@ -137,7 +139,9 @@ function createAndroidBackend(): AppBackend {
     },
     // v2.4.0：分享=原生 Share 插件系统分享面板（回落复制由原生侧决定返回 mode）
     copyText: (text) => androidCopyText(text),
-    shareResource: (resource) => androidShareText(buildShareText(resource))
+    shareResource: (resource) => androidShareText(buildShareText(resource)),
+    // v2.7.0 账号系统：远程密钥件（白名单/超时/上限）
+    fetchMuxed: (url) => androidFetchMuxed(url)
   }
 }
 
@@ -193,7 +197,9 @@ function createHarmonyBackend(): AppBackend {
     shareResource: async (resource) => {
       await harmonyCopyText(buildShareText(resource))
       return 'copied'
-    }
+    },
+    // v2.7.0 账号系统：远程密钥件（白名单/超时/上限；CORS 受限时回落缓存）
+    fetchMuxed: (url) => harmonyFetchMuxed(url)
   }
 }
 

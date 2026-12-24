@@ -183,3 +183,101 @@ export function openMuxed(raw: string): string {
   const decrypted = decryptMuxed(raw)
   return decrypted ?? raw
 }
+
+// ═══════════════ PWS 字段加密（v1）═══════════════════
+// 值 = "PWS1." + base64(salt[16] ‖ 帧字节 XOR 密钥流)
+// 帧字节 = MAGIC[4]("PWS\x01") ‖ 明文 UTF-8；解密先校验魔数帧，不符=密钥不对/损坏→null
+// 使用独立密钥（与 MCX 容器密钥分离）。参考实现：LGVideo mcx.js（同密钥，跨应用一致）。
+
+const PWS_PREFIX = 'PWS1.'
+const PWS_MAGIC = [0x50, 0x57, 0x53, 0x01] // "PWS\x01"
+
+// PWS 密钥材料（32 字节 = PWS_KEY_A[i] ^ PWS_KEY_B[i]）
+const PWS_KEY_A = [
+  0x06, 0xd4, 0x07, 0x2d, 0xd8, 0x0b, 0x99, 0xc5, 0xb8, 0xaa, 0xdd, 0xd5, 0xcf, 0xcb, 0x5d, 0xcd,
+  0x9f, 0x61, 0xa0, 0x3e, 0x9d, 0x56, 0xcf, 0x7c, 0x9a, 0xa0, 0xe7, 0xdd, 0x40, 0x3e, 0x58, 0xfb
+]
+const PWS_KEY_B = [
+  0xe0, 0xca, 0x61, 0xcc, 0x54, 0xc8, 0x93, 0x17, 0x19, 0x35, 0xd4, 0xb0, 0xf4, 0xdd, 0x03, 0x4f,
+  0x4e, 0x03, 0xcb, 0xfd, 0x56, 0x92, 0xfe, 0x78, 0x8e, 0xa1, 0xe1, 0x39, 0x5d, 0x9a, 0x9c, 0x95
+]
+
+function pwsKeyBytes(): number[] {
+  const out = new Array<number>(PWS_KEY_A.length)
+  for (let i = 0; i < PWS_KEY_A.length; i++) out[i] = (PWS_KEY_A[i] ?? 0) ^ (PWS_KEY_B[i] ?? 0)
+  return out
+}
+
+/** PWS 密文字段 → 明文；解不开（无魔数帧=密钥不对/外来值/损坏）返回 null；空串=空密码 */
+export function pwDecrypt(cipher: unknown): string | null {
+  if (typeof cipher !== 'string') return null
+  if (cipher === '') return ''
+  if (!cipher.startsWith(PWS_PREFIX)) return null
+  const bytes = b64Decode(cipher.slice(PWS_PREFIX.length))
+  if (!bytes || bytes.length < SALT_LEN + PWS_MAGIC.length) return null
+  const salt = bytes.slice(0, SALT_LEN)
+  const ct = bytes.slice(SALT_LEN)
+  const ks = keystream(fnv1a([...pwsKeyBytes(), ...salt]), ct.length)
+  const pt = new Array<number>(ct.length)
+  for (let i = 0; i < ct.length; i++) pt[i] = (ct[i] ?? 0) ^ (ks[i] ?? 0)
+  for (let i = 0; i < PWS_MAGIC.length; i++) if ((pt[i] ?? 0) !== (PWS_MAGIC[i] ?? 0)) return null
+  return fromUtf8(pt.slice(PWS_MAGIC.length))
+}
+
+/** 明文 → PWS 密文字段（空串直通）。工具/测试用。 */
+export function pwEncrypt(plain: string, rng?: () => number): string {
+  if (plain === '') return ''
+  const salt = randomSalt(rng)
+  const pt = PWS_MAGIC.concat(toUtf8(plain))
+  const ks = keystream(fnv1a([...pwsKeyBytes(), ...salt]), pt.length)
+  const ct = new Array<number>(pt.length)
+  for (let i = 0; i < pt.length; i++) ct[i] = (pt[i] ?? 0) ^ (ks[i] ?? 0)
+  return PWS_PREFIX + b64Encode(salt.concat(ct))
+}
+
+// ═══════════════ 远程密钥件解析（passwords.mcx / vip.mcx）═══════════════
+/** passwords.mcx（{passwords:[{name,password}]}，PWS1 字段）→ 各权限当期密码
+ *  按 name 小写动态取键（alpha/beta/root/…）；dev 权限对应数据文件里的 "Root" 条目。
+ *  解析失败返回 null（不抛错）。 */
+export function parseKeyMuxed(raw: string): Record<string, string> | null {
+  const text = decryptMuxed(raw)
+  if (text == null) return null
+  let j: unknown
+  try {
+    j = JSON.parse(text)
+  } catch {
+    return null
+  }
+  const obj = (typeof j === 'object' && j !== null ? j : {}) as Record<string, unknown>
+  const arr = Array.isArray(obj['passwords']) ? (obj['passwords'] as unknown[]) : []
+  const out: Record<string, string> = {}
+  for (const itRaw of arr) {
+    const it = (typeof itRaw === 'object' && itRaw !== null ? itRaw : {}) as Record<string, unknown>
+    if (typeof it['name'] !== 'string') continue
+    const k = it['name'].toLowerCase()
+    const decrypted = pwDecrypt(it['password'])
+    if (decrypted !== null) out[k] = decrypted
+  }
+  return out
+}
+
+/** vip.mcx（{vip:[{name,account}]}）→ 账号名单数组（小写化）；解析失败返回 null */
+export function parseVipMuxed(raw: string): string[] | null {
+  const text = decryptMuxed(raw)
+  if (text == null) return null
+  let j: unknown
+  try {
+    j = JSON.parse(text)
+  } catch {
+    return null
+  }
+  const obj = (typeof j === 'object' && j !== null ? j : {}) as Record<string, unknown>
+  const arr = Array.isArray(obj['vip']) ? (obj['vip'] as unknown[]) : []
+  const accounts: string[] = []
+  for (const itRaw of arr) {
+    const it = (typeof itRaw === 'object' && itRaw !== null ? itRaw : {}) as Record<string, unknown>
+    if (typeof it['account'] === 'string' && it['account']) accounts.push(it['account'].toLowerCase())
+  }
+  return accounts
+}
+

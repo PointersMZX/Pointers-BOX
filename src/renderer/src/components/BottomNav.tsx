@@ -5,7 +5,6 @@ import type { IconType } from 'react-icons'
 import type { Page } from '../../../shared/routes'
 import { visiblePages } from '../../../shared/platformPages'
 import { useUiStore } from '../store/uiStore'
-import { useThemeStore } from '../store/themeStore'
 
 const NAV_ITEMS: Record<Page, { label: string; icon: IconType }> = {
   home: { label: '首页', icon: FiHome },
@@ -19,31 +18,26 @@ const NAV_ITEMS: Record<Page, { label: string; icon: IconType }> = {
 /**
  * Android 底部导航栏（v2.0.0）：
  * 手机端以底栏替代桌面侧边栏，竖屏/横屏均可单手操作；
- * 液态玻璃质感 + 安全区适配。
- * v2.4.0：玻璃开时底栏 = 悬浮胶囊板（stadium 两端半圆透镜，与 WebGL 胶囊 SDF 同形）；
+ * v2.7.0 M3E：M3 色调面底栏（surfaceC + 上发丝边），非悬浮玻璃胶囊；
  * 图标按压弹簧反馈。
  */
 export default function BottomNav() {
   const page = useUiStore((s) => s.page)
   const platform = useUiStore((s) => s.platform)
   const setPage = useUiStore((s) => s.setPage)
-  const isGlassOn = useThemeStore((s) => s.isGlassOn)
 
   return (
     <Box
       as="nav"
       id="pbox-bottomnav"
       position="fixed"
-      bottom={isGlassOn ? 10 : 0}
-      left={isGlassOn ? 14 : 0}
-      right={isGlassOn ? 14 : 0}
+      bottom={0}
+      left={0}
+      right={0}
       zIndex={1200}
       bg="var(--pbox-bg-bar)"
       borderTopWidth="1px"
-      borderRadius={isGlassOn ? '9999px' : undefined}
-      // v2.3.1：发丝边按主题（紫金黑 = 金发丝）
-      borderTopColor="var(--pbox-edge, rgba(255,255,255,0.16))"
-      className="pbox-blur-bar"
+      borderTopColor="var(--pbox-edge, var(--outline-variant))"
       pb="env(safe-area-inset-bottom)"
       role="navigation"
       aria-label="底部导航"

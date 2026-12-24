@@ -20,7 +20,12 @@ describe('配置归一化（PRD 4.4 下载路径/Android 浏览器选项 + 主�
     localUser: {} as const,
     devMode: false,
     // v2.6.0：旧档缺省视为已引导（仅新装为 false）
-    onboarded: true
+    onboarded: true,
+    // v2.7.0 账号系统字段
+    accounts: [],
+    lastLogin: null,
+    remembered: null,
+    remoteCache: { keyText: '', vipText: '', at: 0 }
   }
 
   it('空/损坏配置回退默认值（默认深色主题）', () => {
@@ -59,7 +64,12 @@ describe('配置归一化（PRD 4.4 下载路径/Android 浏览器选项 + 主�
       autoCheckUpdate: false,
       localUser: {},
       devMode: false,
-      onboarded: true
+      onboarded: true,
+      // v2.7.0 账号系统字段
+      accounts: [],
+      lastLogin: null,
+      remembered: null,
+      remoteCache: { keyText: '', vipText: '', at: 0 }
     })
   })
 
@@ -85,19 +95,27 @@ describe('配置归一化（PRD 4.4 下载路径/Android 浏览器选项 + 主�
     expect(normalizeConfig({}, defDir).onboarded).toBe(true)
   })
 
-  it('v2.6.0：液态玻璃按主题开关字段归一化——合法双主题布尔保留，旧键剔除，非对象回退缺省', () => {
-    // 未提供 = 无该键（玻璃恒开，字段仅兼容保留）
-    expect('liquidGlass' in normalizeConfig({}, defDir)).toBe(false)
-    // 合法双主题键保留
-    expect(normalizeConfig({ liquidGlass: { light: false, dark: true } }, defDir).liquidGlass).toEqual({
-      light: false,
-      dark: true
-    })
-    // 旧四主题键（zj/custom/black/white）已不在新键集 → 整块无有效键 → 无该字段
-    expect('liquidGlass' in normalizeConfig({ liquidGlass: { zj: false, custom: false, black: true, white: false } }, defDir)).toBe(false)
-    // 非法值（字符串/数组/非布尔）整块回退缺省
-    expect('liquidGlass' in normalizeConfig({ liquidGlass: 'on' }, defDir)).toBe(false)
-    expect('liquidGlass' in normalizeConfig({ liquidGlass: { dark: 'yes' } }, defDir)).toBe(false)
+  it('v2.7.0：液态玻璃字段已移除，旧档不再保留该键', () => {
+    expect('liquidGlass' in normalizeConfig({ liquidGlass: { light: false, dark: true } }, defDir)).toBe(false)
+  })
+
+  it('v2.7.0：账号系统字段归一化（accounts/lastLogin/remembered/remoteCache）', () => {
+    const cfg = normalizeConfig(
+      {
+        accounts: [{ account: 'abc', passSalt: 'aa', passHash: 'bb', perms: { dev: true } }],
+        lastLogin: 'abc',
+        remembered: 'abc',
+        remoteCache: { keyText: 'k', vipText: 'v', at: 123 }
+      },
+      defDir
+    )
+    expect(cfg.accounts?.length).toBe(1)
+    expect(cfg.accounts?.[0]?.account).toBe('abc')
+    expect(cfg.accounts?.[0]?.perms.dev).toBe(true)
+    expect(cfg.lastLogin).toBe('abc')
+    expect(cfg.remembered).toBe('abc')
+    expect(cfg.remoteCache?.keyText).toBe('k')
+    expect(cfg.remoteCache?.at).toBe(123)
   })
 
   it('v2.2.0 迁移：存档中的旧默认紫 #9f7aea 自动跟随新默认 #7c5cff', () => {

@@ -36,9 +36,7 @@ export default function Onboarding({ onDone }: { onDone: () => void }) {
       position="fixed"
       inset={0}
       zIndex={1600}
-      bg="var(--pbox-overlay, rgba(0,0,0,0.32))"
-      backdropFilter="blur(28px) saturate(140%)"
-      style={{ WebkitBackdropFilter: 'blur(28px) saturate(140%)' } as React.CSSProperties}
+      bg="var(--scrim, rgba(0,0,0,0.5))"
       display="flex"
       alignItems="center"
       justifyContent="center"
@@ -141,7 +139,7 @@ function StepAppearance(): React.JSX.Element {
   const setAppearance = useThemeStore((s) => s.setAppearance)
   return (
     <Box>
-      <StepTitle title="外观" hint="深浅双色；全局液态玻璃自动适配" />
+      <StepTitle title="外观" hint="深浅双色；M3E 色调面自动适配" />
       <HStack spacing={3}>
         {(['dark', 'light'] as const).map((k) => {
           const active = themeKey === k

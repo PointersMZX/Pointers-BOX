@@ -40,7 +40,8 @@ const api: PBoxApi = {
   installUpdate: () => ipcRenderer.invoke('update:install'),
   onNavigate: (cb) => subscribe<string>('navigate', cb),
   onDownloadEvent: (cb) => subscribe<DownloadEvent>('download:event', cb),
-  onUpdateEvent: (cb) => subscribe<UpdateEvent>('update:event', cb)
+  onUpdateEvent: (cb) => subscribe<UpdateEvent>('update:event', cb),
+  fetchMuxed: (url) => ipcRenderer.invoke('mcx:get', url)
 }
 
 contextBridge.exposeInMainWorld('api', api)

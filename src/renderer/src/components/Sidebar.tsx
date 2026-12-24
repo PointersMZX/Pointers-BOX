@@ -16,8 +16,7 @@ const NAV_ITEMS: Record<Page, { label: string; icon: IconType }> = {
   settings: { label: '设置', icon: FiSettings }
 }
 
-// 侧边导航栏：固定 200px，图标 + 文字（PRD 2.2）；液态玻璃主题带最高层模糊
-// 侧边导航栏：固定 200px，图标 + 文字（PRD 2.2）；液态玻璃开启时最高层模糊
+// 侧边导航栏：固定 200px，图标 + 文字（PRD 2.2）；v2.7.0 M3E 色调面侧栏（surfaceLow + 右发丝边）
 // v2.3.0：激活态改为滑动高亮胶囊（framer-motion layoutId，切换时平滑滑动）
 export default function Sidebar() {
   const page = useUiStore((s) => s.page)
@@ -31,15 +30,13 @@ export default function Sidebar() {
       flexShrink={0}
       bg="var(--pbox-bg-sidebar)"
       color="ptextmuted"
-      // v2.6.0：侧栏回归正常全高栏（悬浮胶囊板造型已删）；液态玻璃磨砂+折射保留
       py={4}
       display="flex"
       flexDirection="column"
       gap={1}
-      className="pbox-blur-sidebar"
       borderRightWidth="1px"
       // 发丝边按深浅色（dark=白、light=暗）
-      borderRightColor="var(--pbox-edge, rgba(255,255,255,0.16))"
+      borderRightColor="var(--pbox-edge, var(--outline-variant))"
     >
       <Text px={5} pb={4} fontSize="md" fontWeight="bold" color="ptext" letterSpacing={1} className="pbox-logo">
         Pointers-BOX

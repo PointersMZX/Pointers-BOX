@@ -174,7 +174,7 @@ export default function LibraryPage() {
         borderColor="pborder"
         p={3}
         overflowY="auto"
-        className="pbox-blur-panel"
+        className="pbox-glass"
         display={{ base: 'none', md: 'block' }}
       >
         <Flex
@@ -265,7 +265,7 @@ export default function LibraryPage() {
                     {sortLabel}
                   </MenuButton>
                   <MenuList
-                    className="pbox-blur-panel"
+                    className="pbox-glass"
                     bg="panelstrong"
                     borderColor="pborder"
                     boxShadow="0 12px 40px rgba(2,6,18,0.45)"

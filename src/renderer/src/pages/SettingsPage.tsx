@@ -42,7 +42,11 @@ import {
 } from '../../../shared/theme'
 import type { ThemeKey } from '../../../shared/theme'
 import GlassButton from '../components/GlassButton'
-import DevActivationModal from '../components/DevActivationModal'
+import UserCard from '../components/account/UserCard'
+import ProfilePage from '../components/account/ProfilePage'
+import PermsPage from '../components/account/PermsPage'
+import AccountsPage from '../components/account/AccountsPage'
+import { useAccountStore } from '../store/accountStore'
 import { useDataStore } from '../store/dataStore'
 import { useDownloadStore } from '../store/downloadStore'
 import { useUpdatePromptStore } from '../store/updatePromptStore'
@@ -106,8 +110,8 @@ const THEME_LABELS: Record<ThemeKey, string> = {
 }
 
 const THEME_BADGE: Record<ThemeKey, string> = {
-  dark: '深色玻璃',
-  light: '浅色玻璃'
+  dark: '深色',
+  light: '浅色'
 }
 
 export function ThemePreview({ themeKey }: { themeKey: ThemeKey }) {
@@ -117,13 +121,13 @@ export function ThemePreview({ themeKey }: { themeKey: ThemeKey }) {
       h="64px"
       rounded="md"
       mb={2}
-      bg={dark ? '#0b0b12' : '#eef0f4'}
+      bg={dark ? '#000000' : '#ffffff'}
       borderWidth="1px"
-      borderColor={dark ? 'rgba(255,255,255,0.10)' : 'rgba(15,23,42,0.10)'}
+      borderColor={dark ? 'rgba(255,255,255,0.14)' : 'rgba(0,0,0,0.14)'}
       position="relative"
       overflow="hidden"
     >
-      {/* 玻璃卡示意：零填充，只画棱线与磨砂卡影 */}
+      {/* M3 色调面卡示意：surface 分层 + 发丝边（无磨砂/无棱线） */}
       <Box
         position="absolute"
         left="10%"
@@ -131,10 +135,9 @@ export function ThemePreview({ themeKey }: { themeKey: ThemeKey }) {
         w="52%"
         h="34%"
         rounded="md"
-        style={{ backdropFilter: 'blur(4px)' }}
-        bg={dark ? 'rgba(255,255,255,0.06)' : 'rgba(255,255,255,0.55)'}
+        bg={dark ? '#121212' : '#efefef'}
         border="1px solid"
-        borderColor={dark ? 'rgba(255,255,255,0.22)' : 'rgba(15,23,42,0.10)'}
+        borderColor={dark ? 'rgba(255,255,255,0.14)' : 'rgba(0,0,0,0.14)'}
       />
       <Box
         position="absolute"
@@ -143,9 +146,9 @@ export function ThemePreview({ themeKey }: { themeKey: ThemeKey }) {
         w="60%"
         h="24%"
         rounded="md"
-        bg={dark ? 'rgba(255,255,255,0.05)' : 'rgba(255,255,255,0.45)'}
+        bg={dark ? '#1a1a1a' : '#e6e6e6'}
         border="1px solid"
-        borderColor={dark ? 'rgba(255,255,255,0.14)' : 'rgba(15,23,42,0.08)'}
+        borderColor={dark ? 'rgba(255,255,255,0.10)' : 'rgba(0,0,0,0.10)'}
       />
     </Box>
   )
@@ -167,7 +170,7 @@ function ThemeSectionInner() {
   return (
     <>
       <Text fontSize="xs" color="ptextmuted">
-        主题仅改变外观，不影响任何功能；深浅双色 + 全局液态玻璃（折射/磨砂自动适配深浅色）
+        主题仅改变外观，不影响任何功能；纯黑/纯白基底 + 可自定义强调色（Material 3 Expressive）
       </Text>
       <SimpleGrid columns={{ base: 2, sm: 4 }} spacing={3}>
         {THEME_KEYS.map((k) => {
@@ -298,12 +301,8 @@ export default function SettingsPage() {
   const [updateType, setUpdateType] = useState<'stable' | 'test'>('stable')
   const [autoCheck, setAutoCheck] = useState(false)
   // v2.6.0：新版本弹窗由全局 UpdatePrompt 统一渲染（自动检测与手动检查共用），此处只负责打开
-  // v2.6.0：开发者激活弹窗（第 9 条开发者模式开关触发）
-  const [devModalOpen, setDevModalOpen] = useState(false)
-  // v2.6.0：用户模式（设置-用户设置）
-  const localUser = useDownloadStore((s) => (s.config?.localUser as LocalUser | undefined) ?? {})
-  // v2.6.0：开发者模式（设置开关，激活后状态显示「开发者模式」）
-  const devMode = useDownloadStore((s) => s.config?.devMode === true)
+  // v2.7.0 账号系统：当前登录账号（用户卡/权限/账号管理子页数据源）
+  const current = useAccountStore((s) => s.current)
 
   useEffect(() => {
     void backend.getConfig().then((cfg) => {
@@ -315,8 +314,8 @@ export default function SettingsPage() {
   // v2.6.0：版本日志内页（左版本号列表右日志，替代长列表）；首页「版本日志·全部」深链直达内页
   const [logPage, setLogPage] = useState(false)
   const [logIndex, setLogIndex] = useState(0)
-  // v2.6.0：用户资料内页（用户卡片置顶展示，编辑要「点进去」，不平铺）
-  const [userPage, setUserPage] = useState(false)
+  // v2.7.0：设置子页（资料 / 权限 / 账号管理；点进入内页，不平铺）
+  const [userPage, setUserPage] = useState<'profile' | 'perms' | 'accounts' | null>(null)
   useEffect(() => {
     if (useUiStore.getState().versionLogsDeepLink) {
       setLogPage(true)
@@ -381,7 +380,7 @@ export default function SettingsPage() {
       toast({ title: '已取消导入或文件无效', status: 'info', duration: 3000, position: 'top' })
       return
     }
-    useThemeStore.getState().applyLocal(cfg.theme, cfg.accent, cfg.liquidGlass)
+    useThemeStore.getState().applyLocal(cfg.theme, cfg.accent)
     void useDownloadStore.getState().loadConfig()
     toast({ title: '配置导入成功（含主题/路径/收藏）', status: 'success', duration: 3500, position: 'top' })
   }
@@ -430,39 +429,6 @@ export default function SettingsPage() {
         duration: 5000,
         position: 'top'
       })
-    }
-  }
-
-  // v2.6.0 第 9 条：开发者模式开关——开启需先通过激活验证（验证通过才写入配置），关闭直接生效
-  const onDevToggle = (checked: boolean): void => {
-    if (!checked) {
-      void useDownloadStore.getState().saveConfig({ devMode: false })
-      toast({ title: '已关闭开发者模式', status: 'info', duration: 2000, position: 'top' })
-      return
-    }
-    setDevModalOpen(true)
-  }
-
-  // v2.6.0 第 8 条：用户模式字段（设置-用户设置）；首次写入时生成稳定的本地用户 id
-  const onUserField = (field: keyof LocalUser, value: string): void => {
-    void useDownloadStore.getState().saveConfig({
-      localUser: {
-        ...localUser,
-        userId: localUser.userId ?? generateLocalUserId(),
-        [field]: value
-      }
-    })
-  }
-  const onAvatar = async (): Promise<void> => {
-    const dataUrl = await backend.pickAvatar()
-    if (dataUrl) {
-      // 头像以本地压缩后的 dataURL 存在配置里：换机/升级/原图被删都不会失效，也不上传任何服务器
-      await useDownloadStore.getState().saveConfig({
-        localUser: { ...localUser, userId: localUser.userId ?? generateLocalUserId(), avatar: dataUrl }
-      })
-      toast({ title: '头像已保存（本地）', status: 'success', duration: 2500, position: 'top' })
-    } else {
-      toast({ title: '已取消选择头像', status: 'info', duration: 2000, position: 'top' })
     }
   }
 
@@ -539,117 +505,10 @@ export default function SettingsPage() {
     )
   }
 
-  // v2.6.0：用户资料内页（设置页置顶用户卡片 / 「用户设置」入口点进来，避免把表单平铺在设置页）
-  if (userPage) {
-    return (
-      <Box p={6} maxW="820px">
-        <Flex align="center" gap={3} mb={5}>
-          <Button
-            size="sm"
-            leftIcon={<FiArrowLeft />}
-            variant="outline"
-            borderColor="pborder"
-            color="ptext"
-            _hover={{ bg: 'hoverbg' }}
-            onClick={() => setUserPage(false)}
-          >
-            返回设置
-          </Button>
-          <Heading size="md" color="ptext">
-            用户设置
-          </Heading>
-        </Flex>
-
-        <Section title="本地用户资料">
-          <HStack spacing={4} mb={4} align="center">
-            <Avatar
-              size="xl"
-              src={localUser.avatar || undefined}
-              name={localUser.username || '本地用户'}
-              bg="hoverbg"
-              color="pprimary"
-            />
-            <Box minW={0} flex="1">
-              <HStack spacing={2} mb={1} wrap="wrap">
-                <Text fontWeight="bold" color="ptext" noOfLines={1}>
-                  {localUser.username || '本地用户'}
-                </Text>
-                {devMode && (
-                  <Badge colorScheme="brand" variant="subtle" borderRadius="full">
-                    开发者模式
-                  </Badge>
-                )}
-              </HStack>
-              <Text fontSize="sm" color="ptextmuted" noOfLines={1}>
-                {localUser.status || '未设置状态'}
-              </Text>
-              <Text fontSize="xs" color="ptextmuted" noOfLines={2}>
-                {localUser.signature || '未设置个性签名'}
-              </Text>
-            </Box>
-          </HStack>
-
-          <Flex align="center" justify="space-between" gap={3} wrap="wrap" mb={3}>
-            <Text fontSize="sm" color="pprimary">用户名</Text>
-            <Input
-              size="sm"
-              maxW="320px"
-              value={localUser.username ?? ''}
-              onChange={(e) => onUserField('username', e.target.value)}
-              placeholder="未设置用户名"
-            />
-          </Flex>
-          <Flex align="center" justify="space-between" gap={3} wrap="wrap" mb={3}>
-            <Text fontSize="sm" color="pprimary">状态</Text>
-            <Input
-              size="sm"
-              maxW="320px"
-              value={localUser.status ?? ''}
-              onChange={(e) => onUserField('status', e.target.value)}
-              placeholder="未设置状态"
-            />
-          </Flex>
-          <Flex align="center" justify="space-between" gap={3} wrap="wrap" mb={3}>
-            <Text fontSize="sm" color="pprimary">个性签名</Text>
-            <Input
-              size="sm"
-              maxW="320px"
-              value={localUser.signature ?? ''}
-              onChange={(e) => onUserField('signature', e.target.value)}
-              placeholder="未设置签名"
-            />
-          </Flex>
-
-          {platform === 'desktop' ? (
-            <HStack spacing={2} mt={2}>
-              <Button size="sm" variant="outline" borderColor="pborder" color="pprimary" onClick={() => void onAvatar()}>
-                上传头像
-              </Button>
-              {localUser.avatar && (
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  color="ptextmuted"
-                  onClick={() =>
-                    void useDownloadStore.getState().saveConfig({ localUser: { ...localUser, avatar: '' } })
-                  }
-                >
-                  移除头像
-                </Button>
-              )}
-            </HStack>
-          ) : (
-            <Text fontSize="xs" color="ptextmuted" mt={2}>
-              当前平台不支持头像自传（仅桌面端可上传本地头像）
-            </Text>
-          )}
-          <Text fontSize="xs" color="ptextmuted" mt={3}>
-            用户模式为本地用户：资料只保存在本机配置，不需要账号、也不会上传到任何服务器。
-          </Text>
-        </Section>
-      </Box>
-    )
-  }
+  // v2.7.0：设置子页路由（资料 / 权限 / 账号管理）
+  if (userPage === 'profile') return <ProfilePage onBack={() => setUserPage(null)} />
+  if (userPage === 'perms') return <PermsPage onBack={() => setUserPage(null)} />
+  if (userPage === 'accounts') return <AccountsPage onBack={() => setUserPage(null)} />
 
   return (
     <Box p={6} maxW="820px">
@@ -657,53 +516,14 @@ export default function SettingsPage() {
         设置
       </Heading>
 
-      {/* v2.6.0 用户模式：用户卡片在设置页置顶展示（本地用户；点击进入资料编辑） */}
-      <Box
-        as="button"
-        type="button"
-        w="100%"
-        textAlign="left"
-        mb={4}
-        px={5}
-        py={4}
-        className="pbox-glass"
-        onClick={() => setUserPage(true)}
-        _hover={{ transform: 'translateY(-1px)' }}
-        transition="transform .18s ease"
-      >
-        <HStack spacing={4} align="center">
-          <Avatar
-            size="lg"
-            src={localUser.avatar || undefined}
-            name={localUser.username || '本地用户'}
-            bg="hoverbg"
-            color="pprimary"
-          />
-          <Box flex="1" minW={0}>
-            <HStack spacing={2} mb={0.5} wrap="wrap">
-              <Text fontWeight="bold" color="ptext" noOfLines={1}>
-                {localUser.username || '本地用户'}
-              </Text>
-              {devMode && (
-                <Badge colorScheme="brand" variant="subtle" borderRadius="full">
-                  开发者模式
-                </Badge>
-              )}
-            </HStack>
-            {localUser.status && (
-              <Text fontSize="xs" color="pprimarymuted" noOfLines={1}>
-                状态：{localUser.status}
-              </Text>
-            )}
-            <Text fontSize="xs" color="ptextmuted" noOfLines={1}>
-              {localUser.signature || '点击编辑本地用户资料'}
-            </Text>
-          </Box>
-          <Text fontSize="xs" color="ptextmuted" flexShrink={0}>
-            编辑资料 ›
-          </Text>
-        </HStack>
-      </Box>
+      {/* v2.7.0 用户卡：三行纵向（用户名/徽章/状态），点击进入资料内页 */}
+      {current ? (
+        <UserCard account={current} onClick={() => setUserPage('profile')} />
+      ) : (
+        <Box mb={4} p={4} className="pbox-glass">
+          <Text fontSize="sm" color="ptextmuted">未登录，登录后可管理账号与权限。</Text>
+        </Box>
+      )}
 
       {/* 关于应用（v2.6.0：去掉折叠与「展开阅读」，信息直接平铺） */}
       <Section title="关于应用">
@@ -875,29 +695,14 @@ export default function SettingsPage() {
         )}
       </Section>
 
-      {/* v2.6.0 用户设置：位置在更新检查下面，点进入内页修改（不把表单平铺在设置页） */}
-      <Section title="用户设置">
-        <Flex
-          as="button"
-          type="button"
-          w="100%"
-          align="center"
-          justify="space-between"
-          gap={3}
-          textAlign="left"
-          onClick={() => setUserPage(true)}
-        >
+      {/* v2.7.0 账号管理入口（多账号切换/删除/密保/找回） */}
+      <Section title="账号管理">
+        <Flex as="button" type="button" w="100%" align="center" justify="space-between" gap={3} textAlign="left" onClick={() => setUserPage('accounts')}>
           <Box minW={0}>
-            <Text fontSize="sm" color="pprimary">
-              本地用户资料
-            </Text>
-            <Text fontSize="xs" color="ptextmuted">
-              用户名 / 状态 / 个性签名 / 头像（本地保存，不需要账号）
-            </Text>
+            <Text fontSize="sm" color="pprimary">账号管理</Text>
+            <Text fontSize="xs" color="ptextmuted">多账号切换 / 删除 / 修改密保问题 / 账号找回</Text>
           </Box>
-          <Text fontSize="sm" color="ptextmuted" flexShrink={0}>
-            进入修改 ›
-          </Text>
+          <Text fontSize="sm" color="ptextmuted" flexShrink={0}>进入管理 ›</Text>
         </Flex>
       </Section>
 
@@ -949,7 +754,7 @@ export default function SettingsPage() {
       <Section title="主页布局">
         <Flex align="center" justify="space-between" gap={3} wrap="wrap">
           <Text fontSize="sm" color="ptext">
-            液态玻璃卡片布局
+            卡片布局
             <Text as="span" fontSize="xs" color="ptextmuted" ml={2}>
               （堆叠=全部叠起不分层；紧凑=每行 2 个；宽展=每行 1 个）
             </Text>
@@ -1052,29 +857,16 @@ export default function SettingsPage() {
         )}
       </Section>
 
-      {/* v2.6.0 第 9 条：开发者模式（不属于用户设置，单独放在设置页底部） */}
-      <Section title="开发者模式">
-        <Flex align="center" justify="space-between" gap={3} wrap="wrap">
-          <Box>
-            <Text fontSize="sm" color="pprimary">开发者模式</Text>
-            <Text fontSize="xs" color="ptextmuted">
-              开启后状态显示「开发者模式」；开启需通过开发者激活验证（密码 + 随机填空）
-            </Text>
+      {/* v2.7.0 权限入口（开发者模式已并入权限子页，可手动关闭） */}
+      <Section title="权限">
+        <Flex as="button" type="button" w="100%" align="center" justify="space-between" gap={3} textAlign="left" onClick={() => setUserPage('perms')}>
+          <Box minW={0}>
+            <Text fontSize="sm" color="pprimary">查看与激活权限</Text>
+            <Text fontSize="xs" color="ptextmuted">开发者模式 / Alpha / VIP / Beta（徽章、有效期、激活）</Text>
           </Box>
-          <Switch isChecked={devMode} aria-label="开发者模式" onChange={(e) => onDevToggle(e.target.checked)} />
+          <Text fontSize="sm" color="ptextmuted" flexShrink={0}>进入权限 ›</Text>
         </Flex>
       </Section>
-
-      {/* v2.6.0 第 9 条开发者激活（开发者模式开关触发）；第 7 条开发者测试由全局 UpdatePrompt 处理 */}
-      <DevActivationModal
-        open={devModalOpen}
-        onClose={() => setDevModalOpen(false)}
-        onVerified={() => {
-          setDevModalOpen(false)
-          void useDownloadStore.getState().saveConfig({ devMode: true })
-          toast({ title: '开发者模式已开启', status: 'success', duration: 2500, position: 'top' })
-        }}
-      />
     </Box>
   )
 }

@@ -7,16 +7,17 @@ import { useUiStore } from './store/uiStore'
 import { useDataStore } from './store/dataStore'
 import { useDownloadStore } from './store/downloadStore'
 import { useThemeStore } from './store/themeStore'
+import { useAccountStore } from './store/accountStore'
 import { useFavoritesStore } from './store/favoritesStore'
-import { buildTheme, getSurfaceMaterial } from './theme/buildTheme'
+import { buildTheme } from './theme/buildTheme'
 import { PAGE_ENTER, PAGE_ENTER_ACTIVE } from './theme/motion'
 import Sidebar from './components/Sidebar'
 import BottomNav from './components/BottomNav'
 import StatusBar from './components/StatusBar'
 import AnnouncementModal from './components/AnnouncementModal'
 import UpdatePrompt from './components/UpdatePrompt'
-import { setSvgGlass } from './components/LiquidGlass/svgGlass'
 import Onboarding from './components/Onboarding'
+import LoginPage from './components/account/LoginPage'
 import HomePage from './pages/HomePage'
 import LibraryPage from './pages/LibraryPage'
 import LinksPage from './pages/LinksPage'
@@ -41,52 +42,7 @@ function renderPage(page: Page) {
   }
 }
 
-// 液态玻璃背景：三团缓慢漂移的模糊色斑（波浪氛围，纯装饰）
-// v2.5.0：周期改互质（26/34/19s）+ 异路径，与锥形色相缓转、细噪点共同构成流动背景层
-
-// v2.5.0 全局指针液体跟随：rAF 每帧把指针目标值以 lerp 平滑写入 --mx/--my
-// （.pbox-glass 指针光斑与卡片微倾消费；桌面精确指针才启用，触屏/减少动效不启动）
-function usePointerFlow(enabled: boolean): void {
-  useEffect(() => {
-    if (!enabled) return
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
-    if (!window.matchMedia('(hover: hover) and (pointer: fine)').matches) return
-    const root = document.documentElement
-    const cur = { x: 0, y: 0 }
-    const target = { x: 0, y: 0 }
-    let raf = 0
-    const onMove = (e: PointerEvent): void => {
-      target.x = (e.clientX / window.innerWidth) * 2 - 1
-      target.y = (e.clientY / window.innerHeight) * 2 - 1
-    }
-    const loop = (): void => {
-      // lerp 0.08：光斑永远慢半拍——这就是"液体阻尼感"的来源
-      cur.x += (target.x - cur.x) * 0.08
-      cur.y += (target.y - cur.y) * 0.08
-      root.style.setProperty('--mx', cur.x.toFixed(4))
-      root.style.setProperty('--my', cur.y.toFixed(4))
-      raf = requestAnimationFrame(loop)
-    }
-    const onVisibility = (): void => {
-      if (document.hidden) {
-        if (raf) cancelAnimationFrame(raf)
-        raf = 0
-      } else if (!raf) {
-        raf = requestAnimationFrame(loop)
-      }
-    }
-    window.addEventListener('pointermove', onMove, { passive: true })
-    document.addEventListener('visibilitychange', onVisibility)
-    raf = requestAnimationFrame(loop)
-    return () => {
-      window.removeEventListener('pointermove', onMove)
-      document.removeEventListener('visibilitychange', onVisibility)
-      if (raf) cancelAnimationFrame(raf)
-      root.style.removeProperty('--mx')
-      root.style.removeProperty('--my')
-    }
-  }, [enabled])
-}
+// v2.7.0 M3E：液态玻璃背景与指针液体跟随已退役（材质链整体换为 M3 色调面 token）
 
 function ThemedShell() {
   const page = useUiStore((s) => s.page)
@@ -99,7 +55,10 @@ function ThemedShell() {
   const shellRef = useRef<HTMLDivElement>(null)
   const { setColorMode } = useColorMode()
   // v2.6.0：首启引导（新装 onboarded=false）——引导期间挂起公告（渠道固定 GitHub，无渠道弹窗）
-  const [onboarding, setOnboarding] = useState(false)
+  // v2.7.0：应用设置引导在账号门之后运行（账号系统接管首启判定）
+  const [needAppSetup, setNeedAppSetup] = useState(false)
+  // v2.7.0 账号门：phase !== 'active' 时整屏登录/首启页覆盖主界面
+  const phase = useAccountStore((s) => s.phase)
   // v2.3.0：平台公告启动弹窗——公告数据首次到达即弹一次（同一会话内关闭后不重弹）；
   // 与首启引导互斥（v2.6.0 渠道固定，无渠道未选状态）
   const [announceOpen, setAnnounceOpen] = useState(false)
@@ -110,16 +69,18 @@ function ThemedShell() {
     setColorMode(themeKey)
   }, [themeKey, setColorMode])
 
-  // 平台探测 + 数据引导 + 托盘跳转监听 + 主题配置加载 + 收藏加载 + 首启渠道询问
+  // 平台探测 + 数据引导 + 托盘跳转监听 + 主题配置加载 + 收藏加载 + 账号系统引导
   useEffect(() => {
     useUiStore.getState().setPlatform(currentPlatform())
     void useDataStore.getState().bootstrap()
     void useFavoritesStore.getState().bootstrap()
+    // v2.7.0：账号系统初始化（迁移/渠道/首启/自动登入决策）
+    void useAccountStore.getState().bootstrap()
     void backend
       .getConfig()
       .then((cfg) => {
-        useThemeStore.getState().applyLocal(cfg.theme, cfg.accent, cfg.liquidGlass)
-        if (!cfg.onboarded) setOnboarding(true)
+        useThemeStore.getState().applyLocal(cfg.theme, cfg.accent)
+        if (!cfg.onboarded) setNeedAppSetup(true)
       })
       .catch(() => {})
     const off = backend.onNavigate((p) => {
@@ -214,13 +175,14 @@ function ThemedShell() {
     }
   })
 
-  // v2.3.0：公告启动弹窗（数据首达即弹一次；与首启引导互斥，渠道固定无渠道弹窗）
+  // v2.3.0：公告启动弹窗（数据首达即弹一次；账号门/应用设置引导期间不弹）
   const announcement = useDataStore((s) => s.announcement)
+  const gateOpen = phase !== 'active' || needAppSetup
   useEffect(() => {
-    if (!announcement || announceShown.current || onboarding) return
+    if (!announcement || announceShown.current || gateOpen) return
     announceShown.current = true
     setAnnounceOpen(true)
-  }, [announcement, onboarding])
+  }, [announcement, gateOpen])
 
   return (
     // v2.6.0 全局液态玻璃：根容器不再铺实色背景——body 的主题渐变（折射源）与
@@ -246,7 +208,11 @@ function ThemedShell() {
         {!isAndroid && <StatusBar />}
       </Flex>
       {isAndroid && <BottomNav />}
-      {onboarding && <Onboarding onDone={() => setOnboarding(false)} />}
+      {/* v2.7.0：账号门（首启创建/登录/激活，整屏覆盖）+ 应用设置引导（账号门之后） */}
+      {phase !== 'active' && <LoginPage />}
+      {phase === 'active' && needAppSetup && (
+        <Onboarding onDone={() => setNeedAppSetup(false)} />
+      )}
       {/* v2.6.0：启动自动检测 + 新版本弹窗（全局，任何页面都生效） */}
       <UpdatePrompt />
       <AnnouncementModal
@@ -258,32 +224,14 @@ function ThemedShell() {
   )
 }
 
-// 主题 Provider 外壳：主题/强调色/玻璃开关变化时重建主题对象（含全部外观令牌与动画）
+// 主题 Provider 外壳：主题/强调色变化时重建主题对象（含全部 M3E 外观令牌与动画）
 export default function App() {
   const themeKey = useThemeStore((s) => s.themeKey)
   const accent = useThemeStore((s) => s.accent)
-  const glassOn = useThemeStore((s) => s.isGlassOn)
-
-  // v2.5.0：全局指针液体跟随（玻璃开启时才启用，随玻璃开关挂/摘）
-  usePointerFlow(glassOn)
-
-  // v2.6.0 全局液态玻璃：内容卡+侧栏+底栏统一 SVG 位移折射（原生 backdrop 采样，
-  // 折射源=真实页面；非 Chromium/折射档位 0 时自动清场回落各自 CSS 磨砂）。
-  // 零染色：尾串只含磨砂三件套，无任何色彩调整。
-  useEffect(() => {
-    const m = getSurfaceMaterial(themeKey, glassOn)
-    setSvgGlass(glassOn && m.refraction > 0, { ref: m.refraction, edge: m.refractionEdge }, [
-      { selector: '.pbox-glass', cssVar: '--pbox-g-backdrop', tail: { blur: m.blur, saturate: m.saturate, brightness: m.brightness } },
-      { selector: '#pbox-sidebar', cssVar: '--pbox-sb-backdrop', tail: { blur: 30, saturate: 165, brightness: 1 } },
-      { selector: '#pbox-bottomnav', cssVar: '--pbox-bn-backdrop', tail: { blur: 26, saturate: 155, brightness: 1 } }
-    ])
-    return () => setSvgGlass(false, { ref: 0, edge: 1 }, [])
-  }, [glassOn, themeKey])
 
   return (
-    <ChakraProvider theme={buildTheme(themeKey, accent, glassOn)}>
-      {/* 液态玻璃开时：锥形色相缓转 + CSS 光斑（互质周期漂移）+ 细噪点防色带 +
-          WebGL 叠层（侧栏/Android 底栏 GPU 折射，不可用自动 CSS 兜底） */}
+    <ChakraProvider theme={buildTheme(themeKey, accent)}>
+      {/* v2.7.0 M3E：M3 色调面 + 形状阶梯 + 弹簧动效（无液态玻璃材质链） */}
       <ThemedShell />
     </ChakraProvider>
   )

@@ -1,38 +1,39 @@
-// 开发者激活/测试弹窗（v2.6.0 第 9 条激活 + 第 7 条开发者测试，共用同一能力）：
-// 两步验证（对齐首启引导的分步形态）：
-//   第 1 步：输入 8 字激活密码；第 2 步：随机姓氏填空题（不做选择题，避免直接送答案）。
-// 验证通过后回调 onVerified——激活模式则激活开发者模式，开发者测试则跳过更新。
-import { Box, Button, Flex, Input, Text, useColorModeValue } from '@chakra-ui/react'
+// 开发者模式（Root 权限）两步激活弹窗（v2.7.0，规范 §5.3/§8.9）：
+//   第 1 步：输入数据文件 passwords.mcx 里的 Root 当期密码（服务端可轮换，非写死）。
+//   第 2 步：随机填空「X 代表哪一位？请输入完整姓名」（9 题池，故意不做选择题避免送答案）。
+// 必须答对第 1 步才能看到第 2 步；两步全对才授予 perms.dev。dev 一次永久、可在设置页手动关闭。
+// 非强制弹窗点遮罩取消；强制弹窗（首启引导内）点遮罩不关闭（forced）。
+import { Box, Button, Flex, Input, Text } from '@chakra-ui/react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { useEffect, useState } from 'react'
-import { FiArrowLeft, FiLock, FiX } from 'react-icons/fi'
-import { DEV_ACTIVATION_CODE, devQuestion, verifyDevActivation } from '../../../shared/devActivation'
+import { FiLock, FiX } from 'react-icons/fi'
+import { devQuestion, verifyDevQuestion } from '../../../shared/devActivation'
+import { parseKeyMuxed } from '../../../shared/mcx'
+import { useAccountStore } from '../store/accountStore'
 import { SPRING } from '../theme/motion'
-
-interface DevQuestion {
-  question: string
-  expectedLabel: string
-}
 
 interface Props {
   open: boolean
   onClose: () => void
-  /** 验证通过（已激活/已通过测试） */
+  /** 验证通过（已授予 dev 权限） */
   onVerified: () => void
+  /** 首启引导内的强制弹窗：点遮罩不关闭 */
+  forced?: boolean
 }
 
-export default function DevActivationModal({ open, onClose, onVerified }: Props) {
+export default function DevActivationModal({ open, onClose, onVerified, forced = false }: Props) {
   const [step, setStep] = useState<1 | 2>(1)
+  const [rootPwd, setRootPwd] = useState<string | null>(null)
   const [password, setPassword] = useState('')
-  const [question, setQuestion] = useState<DevQuestion | null>(null)
+  const [question, setQuestion] = useState<{ question: string; expectedLabel: string } | null>(null)
   const [answer, setAnswer] = useState('')
   const [error, setError] = useState('')
   const [submitting, setSubmitting] = useState(false)
 
-  const cardBg = useColorModeValue('rgba(255,255,255,0.72)', 'rgba(16,24,40,0.72)')
-  const cardBorder = useColorModeValue('rgba(15,23,42,0.10)', 'rgba(255,255,255,0.14)')
+  const cardBg = 'var(--surface-highest)'
+  const cardBorder = 'var(--outline-variant)'
 
-  // 每次打开都回到第 1 步并重新出题（随机题）
+  // 每次打开都回到第 1 步、重新出题并预取 Root 当期密码（离线走 remoteCache）
   useEffect(() => {
     if (!open) return
     setStep(1)
@@ -41,6 +42,14 @@ export default function DevActivationModal({ open, onClose, onVerified }: Props)
     setError('')
     setSubmitting(false)
     setQuestion(devQuestion())
+    void useAccountStore
+      .getState()
+      .fetchRemote()
+      .then(({ key }) => {
+        const parsed = key ? parseKeyMuxed(key) : null
+        setRootPwd(parsed ? (parsed['root'] ?? null) : null)
+      })
+      .catch(() => setRootPwd(null))
   }, [open])
 
   const toStep2 = (): void => {
@@ -49,7 +58,11 @@ export default function DevActivationModal({ open, onClose, onVerified }: Props)
       setError('请输入激活密码')
       return
     }
-    if (password !== DEV_ACTIVATION_CODE) {
+    if (rootPwd == null) {
+      setError('无法获取激活密码（离线且无本地缓存），请联网后重试')
+      return
+    }
+    if (password !== rootPwd) {
       setError('激活密码不正确')
       return
     }
@@ -67,15 +80,27 @@ export default function DevActivationModal({ open, onClose, onVerified }: Props)
       setError('请填写答案')
       return
     }
-    if (!verifyDevActivation(password, trimmed, question.expectedLabel)) {
+    if (!verifyDevQuestion(trimmed, question.expectedLabel)) {
       setError('答案不正确，请重试')
       return
     }
+    // 两步全对才授予：经 store 统一落盘（activate 会再核对 Root 当期密码）
     setSubmitting(true)
-    window.setTimeout(() => {
-      setSubmitting(false)
-      onVerified()
-    }, 300)
+    void useAccountStore
+      .getState()
+      .activate('dev', password)
+      .then((r) => {
+        setSubmitting(false)
+        if (!r.ok) {
+          setError(r.err ?? '激活失败')
+          return
+        }
+        onVerified()
+      })
+      .catch(() => {
+        setSubmitting(false)
+        setError('激活失败，请重试')
+      })
   }
 
   return (
@@ -85,13 +110,18 @@ export default function DevActivationModal({ open, onClose, onVerified }: Props)
           key="dev-activation"
           className="pbox-modal-overlay"
           style={{
-            position: 'fixed', inset: 0, zIndex: 1300, display: 'flex',
-            alignItems: 'center', justifyContent: 'center', padding: '1rem'
+            position: 'fixed',
+            inset: 0,
+            zIndex: 1300,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '1rem'
           }}
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0, transition: { duration: 0.24, ease: 'easeIn' } }}
-          onClick={onClose}
+          onClick={forced ? undefined : onClose}
           role="dialog"
           aria-modal="true"
           aria-label="开发者激活"
@@ -99,8 +129,12 @@ export default function DevActivationModal({ open, onClose, onVerified }: Props)
           <motion.div
             className="pbox-modal-panel"
             style={{
-              width: '100%', maxWidth: '460px', maxHeight: '86vh', display: 'flex',
-              flexDirection: 'column', overflowY: 'auto'
+              width: '100%',
+              maxWidth: '460px',
+              maxHeight: '86vh',
+              display: 'flex',
+              flexDirection: 'column',
+              overflowY: 'auto'
             }}
             initial={{ scale: 0.94, opacity: 0, y: 16 }}
             animate={{ scale: 1, opacity: 1, y: 0, transition: { ...SPRING.settle } }}
@@ -124,7 +158,7 @@ export default function DevActivationModal({ open, onClose, onVerified }: Props)
                   flex="1"
                   h="4px"
                   borderRadius="full"
-                  bg={step >= n ? 'var(--pbox-accent)' : 'pborder'}
+                  bg={step >= n ? 'var(--primary)' : 'pborder'}
                   transition="background .25s ease"
                 />
               ))}
@@ -144,9 +178,9 @@ export default function DevActivationModal({ open, onClose, onVerified }: Props)
                 >
                   <Box mx={6} p={4} borderRadius="14px" borderWidth="1px" borderColor={cardBorder} bg={cardBg}>
                     <Flex align="center" gap={2} mb={1.5}>
-                      <FiLock size={14} color="var(--pbox-accent)" />
+                      <FiLock size={14} color="var(--primary)" />
                       <Text fontSize="sm" color="pprimarymuted" fontWeight={500}>
-                        激活密码
+                        Root 当期激活密码
                       </Text>
                     </Flex>
                     <Input
@@ -156,7 +190,7 @@ export default function DevActivationModal({ open, onClose, onVerified }: Props)
                       autoFocus
                       autoComplete="off"
                       spellCheck={false}
-                      placeholder="请输入激活密码"
+                      placeholder="请输入 Root 当期激活密码"
                       onChange={(e) => setPassword(e.target.value)}
                       onKeyDown={(e) => {
                         if (e.key === 'Enter') toStep2()
@@ -201,24 +235,28 @@ export default function DevActivationModal({ open, onClose, onVerified }: Props)
             </AnimatePresence>
 
             {error && (
-              <Text mx={6} fontSize="xs" color="red.400" mt={3} p={2} borderRadius="6px" borderWidth="1px" borderColor="red.300">
+              <Text
+                mx={6}
+                fontSize="xs"
+                color="var(--error)"
+                mt={3}
+                p={2}
+                borderRadius="6px"
+                borderWidth="1px"
+                borderColor="var(--outline-variant)"
+              >
                 {error}
               </Text>
             )}
 
             <Flex gap={3} mt={4} px={6} justify="flex-end">
-              {step === 2 && (
-                <Button variant="ghost" color="ptextmuted" leftIcon={<FiArrowLeft size={14} />} onClick={() => { setStep(1); setError('') }}>
-                  上一步
-                </Button>
-              )}
               {step === 1 ? (
                 <Button size="sm" colorScheme="brand" onClick={toStep2}>
                   下一步
                 </Button>
               ) : (
                 <Button size="sm" colorScheme="brand" onClick={onSubmit} isLoading={submitting}>
-                  验证并继续
+                  验证并激活
                 </Button>
               )}
             </Flex>

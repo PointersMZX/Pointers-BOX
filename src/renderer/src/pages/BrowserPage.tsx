@@ -308,7 +308,7 @@ function ElectronBrowserPage() {
         bg="panel"
         borderBottomWidth="1px"
         borderColor="pborder"
-        className="pbox-blur-bar"
+        className="pbox-glass"
         position="relative"
         zIndex={1}
         onSubmit={(e) => {
