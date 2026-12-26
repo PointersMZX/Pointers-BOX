@@ -21,6 +21,16 @@ function fail(msg) {
   process.exit(1)
 }
 
+// 是否配置了签名（build-profile.json5 的 app.signingConfigs 非空）
+function hasSigningConfig() {
+  try {
+    const j = JSON.parse(readFileSync(join(harmonyDir, 'build-profile.json5'), 'utf8'))
+    return Array.isArray(j?.app?.signingConfigs) && j.app.signingConfigs.length > 0
+  } catch {
+    return false
+  }
+}
+
 if (!existsSync(nodeExe) || !existsSync(hvigorwJs)) {
   fail(`未找到 DevEco 工具链：${ideHome}（可用 DEVECO_HOME 环境变量指定安装目录）`)
 }
@@ -92,7 +102,12 @@ for (const { product, target, moduleDir, moduleName, suffix } of products) {
     hapSrc = findHap(readdirSync, join(harmonyDir, moduleDir, 'build')) ?? ''
   }
   if (!existsSync(hapSrc)) fail(`product=${product} 未找到构建产物 hap`)
-  const isSigned = hapSrc.includes('signed')
+  // hvigor 的产物文件名恒为 *-signed.hap（即使跳过签名），不能靠文件名判断——
+  // 以 build-profile.json5 的 signingConfigs 为准（hvigor 正是按它决定签不签）
+  const isSigned = hasSigningConfig() && hapSrc.includes('signed')
+  if (!isSigned) {
+    console.warn('[build-harmony] 注意：未配置 signingConfigs，产物是未签名 HAP（文件名带 -unsigned）')
+  }
   const tag = isSigned ? 'signed' : 'unsigned'
   const outPath = join(outDir, `Pointers-BOX_v${version}_harmony-${suffix}-${tag}.hap`)
   rmSync(join(outDir, `Pointers-BOX_v${version}_harmony-${suffix}-signed.hap`), { force: true })
