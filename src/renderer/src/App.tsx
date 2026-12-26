@@ -2,6 +2,7 @@ import { ChakraProvider, useColorMode, useToast, Box, Flex } from '@chakra-ui/re
 import { motion } from 'framer-motion'
 import { useEffect, useRef, useState } from 'react'
 import type { Page } from '../../shared/routes'
+import { isMobileLayout } from '../../shared/platformPages'
 import { backend, castPage, currentPlatform } from './platform'
 import { useUiStore } from './store/uiStore'
 import { useDataStore } from './store/dataStore'
@@ -49,7 +50,12 @@ function ThemedShell() {
   const themeKey = useThemeStore((s) => s.themeKey)
   const accent = useThemeStore((s) => s.accent)
   // v2.6.0：鸿蒙壳与 Android 同构移动布局（底栏导航、无侧栏）
-  const isAndroid = useUiStore((s) => s.platform === 'android' || s.platform === 'harmony')
+  // v2.7.0：鸿蒙 PC（2in1）壳注入 __pboxHarmonyPc → 走桌面布局（侧栏 + 状态栏）
+  const platform = useUiStore((s) => s.platform)
+  const harmonyPc =
+    typeof window !== 'undefined' &&
+    (window as { __pboxHarmonyPc?: boolean }).__pboxHarmonyPc === true
+  const isAndroid = isMobileLayout(platform, harmonyPc)
   const toast = useToast()
   const shownWarnings = useRef('')
   const shellRef = useRef<HTMLDivElement>(null)
@@ -207,7 +213,8 @@ function ThemedShell() {
         {/* 安卓端隐藏状态栏（底栏已占据底部空间） */}
         {!isAndroid && <StatusBar />}
       </Flex>
-      {isAndroid && <BottomNav />}
+      {/* v2.7.0：账号门期间不渲染底栏（否则底栏 z-index 1200 会盖在整屏登录页上，看起来还能点） */}
+      {isAndroid && phase === 'active' && <BottomNav />}
       {/* v2.7.0：账号门（首启创建/登录/激活，整屏覆盖）+ 应用设置引导（账号门之后） */}
       {phase !== 'active' && <LoginPage />}
       {phase === 'active' && needAppSetup && (

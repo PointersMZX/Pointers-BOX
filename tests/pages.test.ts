@@ -1,4 +1,10 @@
-import { ANDROID_PAGES, DESKTOP_PAGES, isPageVisible, visiblePages } from '../src/shared/platformPages'
+import {
+  ANDROID_PAGES,
+  DESKTOP_PAGES,
+  isMobileLayout,
+  isPageVisible,
+  visiblePages
+} from '../src/shared/platformPages'
 
 describe('平台可见页面（v2.5.0：Android 恢复内嵌浏览器与下载管理，6 页对齐桌面）', () => {
   it('桌面端可见全部 6 页', () => {
@@ -45,5 +51,22 @@ describe('平台可见页面（v2.5.0：Android 恢复内嵌浏览器与下载�
     for (const page of ['home', 'library', 'links', 'browser', 'downloads', 'settings'] as const) {
       expect(isPageVisible(page, 'harmony')).toBe(true)
     }
+  })
+})
+
+describe('布局形态（v2.7.0：鸿蒙 PC 包走桌面布局，不再显示安卓样式）', () => {
+  it('桌面端恒非移动布局', () => {
+    expect(isMobileLayout('desktop', false)).toBe(false)
+    expect(isMobileLayout('desktop', true)).toBe(false)
+  })
+
+  it('Android 端恒移动布局（底栏 + 无侧栏）', () => {
+    expect(isMobileLayout('android', false)).toBe(true)
+    expect(isMobileLayout('android', true)).toBe(true)
+  })
+
+  it('鸿蒙手机=移动布局；鸿蒙 PC（注入 __pboxHarmonyPc）=桌面布局', () => {
+    expect(isMobileLayout('harmony', false)).toBe(true)
+    expect(isMobileLayout('harmony', true)).toBe(false)
   })
 })

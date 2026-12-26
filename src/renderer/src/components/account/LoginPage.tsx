@@ -120,14 +120,14 @@ export default function LoginPage() {
 
   // 初始化读盘期间先铺纯底（防 create 面板一闪而过）
   if (phase === 'loading') {
-    return <Box position="fixed" inset={0} zIndex={1100} bg="var(--surface)" />
+    return <Box position="fixed" inset={0} zIndex={1400} bg="var(--surface)" />
   }
 
   return (
     <Box
       position="fixed"
       inset={0}
-      zIndex={1100}
+      zIndex={1400}
       bg="var(--surface)"
       display="flex"
       flexDirection="column"

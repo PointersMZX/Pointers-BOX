@@ -62,7 +62,9 @@ struct Index {
   private bridge: PboxBridge = new PboxBridge(this.controller);
   @State injectScript: ScriptItem[] = [
     {
-      script: 'window.__pboxHarmony = true; ',
+      // __pboxHarmonyPc：PC（2in1）壳标记——渲染层据此走桌面布局（侧栏 + 状态栏），
+      // 而不是手机端的底部导航布局（v2.7.0 修复：PC 包打开后是安卓样式）
+      script: 'window.__pboxHarmony = true; window.__pboxHarmonyPc = true; ',
       // scriptRules：匹配所有页面（空规则数组 = 全局注入）
       scriptRules: ['*']
     }

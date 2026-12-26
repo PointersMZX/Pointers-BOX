@@ -29,3 +29,12 @@ export function visiblePages(platform: AppPlatform): Page[] {
 export function isPageVisible(page: Page, platform: AppPlatform): boolean {
   return visiblePages(platform).includes(page)
 }
+
+/**
+ * 是否移动布局（底部导航栏、无侧栏）。
+ * v2.7.0：鸿蒙壳默认按手机布局，但鸿蒙 PC（2in1）壳注入 `__pboxHarmonyPc` 后走桌面布局
+ * （侧栏 + 状态栏），否则 PC 包打开会是安卓样式。
+ */
+export function isMobileLayout(platform: AppPlatform, harmonyPc: boolean): boolean {
+  return platform === 'android' || (platform === 'harmony' && !harmonyPc)
+}
