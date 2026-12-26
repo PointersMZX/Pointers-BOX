@@ -209,7 +209,6 @@ export const useAccountStore = create<AccountState>((set, get) => {
       if (!s.current) return { ok: false, err: '未登录' }
       if (!String(question).trim()) return { ok: false, err: '请输入密保问题' }
       if (!answer) return { ok: false, err: '请输入密保答案' }
-      if (/[一-鿿]/u.test(answer)) return { ok: false, err: '密保答案不能包含中文' }
       const cur = s.current
       cur.secQuestion = String(question).trim()
       cur.secSalt = randomSaltHex()
@@ -272,7 +271,6 @@ export const useAccountStore = create<AccountState>((set, get) => {
       if (!a.secHash) return { ok: false, err: '该账号未设置密保问题' }
       if (fingerprint(a.secSalt, answer) !== a.secHash) return { ok: false, err: '密保答案不正确' }
       if (!newPassword) return { ok: false, err: '请输入新密码' }
-      if (/[一-鿿]/u.test(newPassword)) return { ok: false, err: '密码不能包含中文' }
       a.passSalt = randomSaltHex()
       a.passHash = fingerprint(a.passSalt, newPassword)
       const accounts = get().accounts.map((x) => (x.account === a.account ? a : x))

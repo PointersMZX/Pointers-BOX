@@ -172,7 +172,7 @@ export default function LoginPage() {
               </Heading>
               <Input size="sm" maxLength={20} placeholder="用户名（不限）" value={cu.username} onChange={(e) => setCu({ ...cu, username: e.target.value })} />
               <Input size="sm" maxLength={20} placeholder="小写字母和数字（3-20 位，不含特殊符号和中文）" value={cu.account} onChange={(e) => setCu({ ...cu, account: e.target.value.toLowerCase() })} />
-              <Input size="sm" maxLength={64} type="password" placeholder="密码（不能含中文）" value={cu.password} onChange={(e) => setCu({ ...cu, password: e.target.value })} />
+              <Input size="sm" maxLength={64} type="password" placeholder="密码" value={cu.password} onChange={(e) => setCu({ ...cu, password: e.target.value })} />
               {err && <Text fontSize="xs" color="var(--error)">{err}</Text>}
               <Button size="sm" colorScheme="brand" mt={2} onClick={doCreate}>
                 下一步
@@ -195,7 +195,7 @@ export default function LoginPage() {
                 用于账号找回（重置密码）。请牢记答案。
               </Text>
               <Input size="sm" placeholder="密保问题（自由文本）" value={secQ.question} onChange={(e) => setSecQ({ ...secQ, question: e.target.value })} />
-              <Input size="sm" type="password" placeholder="密保答案（不能含中文）" value={secQ.answer} onChange={(e) => setSecQ({ ...secQ, answer: e.target.value })} />
+              <Input size="sm" type="password" placeholder="密保答案" value={secQ.answer} onChange={(e) => setSecQ({ ...secQ, answer: e.target.value })} />
               {err && <Text fontSize="xs" color="var(--error)">{err}</Text>}
               <Button size="sm" colorScheme="brand" mt={2} onClick={doSecurity}>
                 {needActivate ? '下一步' : '完成'}
@@ -255,7 +255,7 @@ export default function LoginPage() {
               </Text>
               <Input size="sm" placeholder="账号" value={fg.account} onChange={(e) => setFg({ ...fg, account: e.target.value.toLowerCase() })} />
               <Input size="sm" placeholder="密保答案" value={fg.answer} onChange={(e) => setFg({ ...fg, answer: e.target.value })} />
-              <Input size="sm" type="password" placeholder="新密码（不能含中文）" value={fg.newPassword} onChange={(e) => setFg({ ...fg, newPassword: e.target.value })} />
+              <Input size="sm" type="password" placeholder="新密码" value={fg.newPassword} onChange={(e) => setFg({ ...fg, newPassword: e.target.value })} />
               {err && <Text fontSize="xs" color="var(--error)">{err}</Text>}
               <Button size="sm" colorScheme="brand" mt={1} onClick={doForgot}>
                 重置密码

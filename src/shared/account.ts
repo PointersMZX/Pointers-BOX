@@ -1,7 +1,8 @@
 // ═══════════════════════════════════════════════════════════════════
 // Pointers-BOX · 本地账号系统与权限体系（v2.7.0）
 // 规格：Account-Offline SPEC（D:\Agent\Account-Offline\SPEC.md）
-//   · 本地多账号（用户名不限 / 账号 [a-z0-9]3-20 / 密码禁中文，指纹=盐+SHA-256 不落明文）
+//   · 本地多账号（用户名不限 / 账号 [a-z0-9]3-20 / 密码与密保答案不限字符·可含中文，
+//     指纹=盐+SHA-256 不落明文；v2.7.0 起取消"禁中文"限制——UTF-8 编码后哈希无差别）
 //   · 密保问题与账号找回（§1.5 规范新增：问题明文、答案指纹独立盐）
 //   · 字母头像（§1.6 规范新增：26 字母 + 预设色/R,G,B/#RRGGBB，默认红 A）
 //   · 权限四级（开发者 > Alpha > VIP > Beta）+ 组合徽章 Root/SVIP/MAX + 单权限色标
@@ -305,7 +306,6 @@ export function validateCreate(
   const acc = String(account).trim().toLowerCase()
   if (!ACCOUNT_RE.test(acc)) return '账号只能用小写字母和数字（3-20 位），不能含特殊符号或中文'
   if (!password) return '请输入密码'
-  if (/[一-鿿]/u.test(password)) return '密码不能包含中文'
   if (existingAccounts.some((a) => a.account === acc)) return '账号已存在'
   return ''
 }

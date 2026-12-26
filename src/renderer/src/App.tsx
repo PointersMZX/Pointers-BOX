@@ -198,7 +198,7 @@ function ThemedShell() {
         <Flex flex="1" minH={0}>
           {/* v2.0.0：Android 手机端以底部导航栏替代侧边栏（竖屏/横屏均适配） */}
           {!isAndroid && <Sidebar />}
-          <Box flex="1" minW={0} overflowY="auto" paddingBottom={isAndroid ? '72px' : 0}>
+          <Box flex="1" minW={0} overflowY="auto" paddingBottom={isAndroid ? '84px' : 0}>
             {/* v2.3.0：页面切换柔和淡入（仅入场，无过冲；key 触发重挂载动画） */}
             <motion.div
               key={page}

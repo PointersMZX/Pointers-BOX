@@ -39,7 +39,7 @@ describe('创建校验（§1.2 四条文案精确）', () => {
   it('空用户名', () => expect(validateCreate('  ', 'abc', 'x', none)).toBe('请输入用户名'))
   it('非法账号', () => expect(validateCreate('u', 'AB', 'x', none)).toBe('账号只能用小写字母和数字（3-20 位），不能含特殊符号或中文'))
   it('空密码', () => expect(validateCreate('u', 'abc', '', none)).toBe('请输入密码'))
-  it('中文密码', () => expect(validateCreate('u', 'abc', '密码', none)).toBe('密码不能包含中文'))
+  it('中文密码可用（v2.7.0 取消禁中文限制，指纹走 UTF-8）', () => expect(validateCreate('u', 'abc', '密码123', none)).toBe(''))
   it('重复账号', () => expect(validateCreate('u', 'abc', 'x', [acct()])).toBe('账号已存在'))
   it('通过', () => expect(validateCreate('u', 'abc', 'pw', none)).toBe(''))
 })

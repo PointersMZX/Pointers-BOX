@@ -106,7 +106,7 @@ export default function AccountsPage({ onBack }: { onBack: () => void }) {
         <Text fontSize="sm" color="pprimary" fontWeight={600} mb={2}>修改密保问题</Text>
         <Flex direction="column" gap={2}>
           <Input size="sm" placeholder="密保问题" value={sec.question} onChange={(e) => setSec({ ...sec, question: e.target.value })} />
-          <Input size="sm" type="password" placeholder="密保答案（不能含中文）" value={sec.answer} onChange={(e) => setSec({ ...sec, answer: e.target.value })} />
+          <Input size="sm" type="password" placeholder="密保答案" value={sec.answer} onChange={(e) => setSec({ ...sec, answer: e.target.value })} />
           <Button size="sm" colorScheme="brand" alignSelf="flex-start" onClick={doModifySec}>保存密保</Button>
         </Flex>
       </Box>
@@ -117,7 +117,7 @@ export default function AccountsPage({ onBack }: { onBack: () => void }) {
         <Flex direction="column" gap={2}>
           <Input size="sm" placeholder="账号" value={rec.account} onChange={(e) => setRec({ ...rec, account: e.target.value.toLowerCase() })} />
           <Input size="sm" placeholder="密保答案" value={rec.answer} onChange={(e) => setRec({ ...rec, answer: e.target.value })} />
-          <Input size="sm" type="password" placeholder="新密码（不能含中文）" value={rec.newPassword} onChange={(e) => setRec({ ...rec, newPassword: e.target.value })} />
+          <Input size="sm" type="password" placeholder="新密码" value={rec.newPassword} onChange={(e) => setRec({ ...rec, newPassword: e.target.value })} />
           <Button size="sm" colorScheme="brand" alignSelf="flex-start" onClick={doRecover}>重置密码</Button>
         </Flex>
       </Box>

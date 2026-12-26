@@ -894,13 +894,15 @@ export default function HomePage() {
   return (
     <GlassPullRefresh onRefresh={onPullRefresh}>
       <Box p={6}>
-        {/* 标题栏 + 布局切换（玻璃分段控件） */}
+        {/* 标题栏 + 布局切换（玻璃分段控件）——手机宽度下标题不压缩、切换器与按钮各占一行 */}
         <Flex align="center" justify="space-between" mb={4} gap={3} flexWrap="wrap">
-          <HStack spacing={3} flex="1" minW={0}>
-            <Heading size="md" color="ptext">
+          <HStack spacing={3} flex="1" minW={0} flexWrap="wrap">
+            <Heading size="md" color="ptext" flexShrink={0} whiteSpace="nowrap">
               主页
             </Heading>
-            <LayoutSwitcher layout={layout} onChange={(l) => void saveConfig({ homeLayout: l })} />
+            <Box flexShrink={0}>
+              <LayoutSwitcher layout={layout} onChange={(l) => void saveConfig({ homeLayout: l })} />
+            </Box>
           </HStack>
           <Button
             size="sm"
