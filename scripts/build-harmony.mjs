@@ -21,14 +21,16 @@ function fail(msg) {
   process.exit(1)
 }
 
-// 是否配置了签名（build-profile.json5 的 app.signingConfigs 非空）
+// 是否配置了签名：DevEco 26 的「自动签名」把签名配置写到 harmony/.sign/sign-config.json5，
+// 旧版写在 build-profile.json5 的 app.signingConfigs —— 两处都看
 function hasSigningConfig() {
-  try {
-    const j = JSON.parse(readFileSync(join(harmonyDir, 'build-profile.json5'), 'utf8'))
-    return Array.isArray(j?.app?.signingConfigs) && j.app.signingConfigs.length > 0
-  } catch {
-    return false
+  const listOf = (file, pick) => {
+    try { return pick(JSON.parse(readFileSync(file, 'utf8'))) } catch { return null }
   }
+  const a = listOf(join(harmonyDir, '.sign', 'sign-config.json5'), (j) => j?.signingConfigs)
+  if (Array.isArray(a) && a.length > 0) return true
+  const b = listOf(join(harmonyDir, 'build-profile.json5'), (j) => j?.app?.signingConfigs)
+  return Array.isArray(b) && b.length > 0
 }
 
 if (!existsSync(nodeExe) || !existsSync(hvigorwJs)) {
