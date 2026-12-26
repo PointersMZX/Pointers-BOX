@@ -12,6 +12,8 @@ export function Badge({ label }: { label: string }) {
       px={2}
       py={0.5}
       borderRadius="full"
+      // Chakra Badge 默认 text-transform: uppercase（会显示成 ALPHA/BETA），权限名按规范原样展示
+      textTransform="none"
       style={{
         background: s.bg,
         color: s.fg,
