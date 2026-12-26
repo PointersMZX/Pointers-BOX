@@ -56,7 +56,7 @@ export default function StatusBar() {
       </Flex>
       <Text>
         Pointers-BOX {appVersion ? `v${appVersion}` : 'v2.7.0'}
-        {platform === 'android' ? ' · Android' : ''}
+        {platform === 'android' ? ' · Android' : platform === 'harmony' ? ' · 鸿蒙 PC' : ''}
       </Text>
     </Flex>
   )
