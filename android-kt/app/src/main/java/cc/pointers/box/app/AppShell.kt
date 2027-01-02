@@ -950,7 +950,7 @@ fun SettingsContent(config: AppConfig, snapshot: DataSnapshot?, palette: ThemePa
                 if (!box?.appIntroduction.isNullOrBlank()) Text(box!!.appIntroduction, fontSize = 12.sp, color = palette.textSecondary)
                 if (!box?.generalKey.isNullOrBlank()) Text("通用密钥：${box!!.generalKey}", fontSize = 12.sp, color = palette.textSecondary)
                 if (!box?.communityQq.isNullOrBlank()) Text("社区 QQ 群：${box!!.communityQq}", fontSize = 12.sp, color = palette.textSecondary)
-                Text(box?.copyright?.takeIf { it.isNotEmpty() } ?: "Copyright © 2026 Pointers-BOX All Rights Reserved",
+                Text(box?.copyright?.takeIf { it.isNotEmpty() } ?: "Copyright © 2026-2027 Pointers-BOX All Rights Reserved",
                     fontSize = 12.sp, color = palette.textSecondary)
             }
         }

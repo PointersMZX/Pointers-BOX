@@ -1,19 +1,32 @@
-// 资料内页（v2.7.0，规范 §8.6）：用户名 / 头像（字母+颜色）/ 签名；「撤回 / 保存」两按钮。
+// 资料内页（v2.8.0 M3E，规范 §8.6）：用户名 / 头像（字母+颜色）/ 签名；「撤回 / 保存」两按钮。
 // 输入即时反映到界面但不落盘；「保存」才写回当前账号（updateProfile），「撤回」回到快照。
-import { Box, Button, Flex, Heading, Input, Text, useToast } from '@chakra-ui/react'
+import { useToast } from '@chakra-ui/react'
 import { useState } from 'react'
-import { FiArrowLeft } from 'react-icons/fi'
 import {
   AVATAR_PRESET_COLORS,
   avatarColorToCss,
   isAvatarColorValid,
-  normalizeAvatarLetter,
-  type Account
+  normalizeAvatarLetter
 } from '../../../../shared/account'
 import { useAccountStore } from '../../store/accountStore'
 import { backend } from '../../platform'
 import { useUiStore } from '../../store/uiStore'
 import Avatar from './Avatar'
+import M3Button from '../m3/M3Button'
+import M3Card from '../m3/M3Card'
+import M3TextField from '../m3/M3TextField'
+import M3TopBar from '../m3/M3TopBar'
+
+const FIELD_ROW: React.CSSProperties = {
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'space-between',
+  gap: '12px',
+  flexWrap: 'wrap',
+  marginBottom: '12px'
+}
+
+const FIELD_LABEL: React.CSSProperties = { fontSize: '13px', color: 'var(--primary)', fontWeight: 500 }
 
 export default function ProfilePage({ onBack }: { onBack: () => void }) {
   const current = useAccountStore((s) => s.current)
@@ -54,85 +67,145 @@ export default function ProfilePage({ onBack }: { onBack: () => void }) {
   }
 
   return (
-    <Box p={6} maxW="820px">
-      <Flex align="center" gap={3} mb={5}>
-        <Button size="sm" leftIcon={<FiArrowLeft />} variant="outline" borderColor="pborder" color="ptext" _hover={{ bg: 'hoverbg' }} onClick={onBack}>
-          返回设置
-        </Button>
-        <Heading size="md" color="ptext">
-          个人资料
-        </Heading>
-      </Flex>
+    <div style={{ paddingBottom: '24px', maxWidth: '820px' }}>
+      <M3TopBar title="个人资料" onBack={onBack} backLabel="返回设置" mb={16} />
 
-      <Flex align="center" gap={4} mb={5}>
-        <Avatar account={draft} size={72} />
-        <Box flex="1" minW={0}>
-          <Text fontSize="sm" color="pprimary" fontWeight={600} mb={1}>
-            头像预览（图片优先，其次字母 + 颜色）
-          </Text>
-          <Text fontSize="xs" color="ptextmuted">
-            字母取 26 字母之一；颜色 = 预设 / R,G,B（各 3 位 000-255）/ #RRGGBB。
-          </Text>
-        </Box>
-      </Flex>
+      <M3Card padding="18px" style={{ marginBottom: '16px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '16px', marginBottom: '4px' }}>
+          <Avatar account={draft} size={72} />
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ fontSize: '13px', color: 'var(--primary)', fontWeight: 600, marginBottom: '4px' }}>
+              头像预览（图片优先，其次字母 + 颜色）
+            </div>
+            <div style={{ fontSize: '12px', color: 'var(--on-surface-variant)', lineHeight: '18px' }}>
+              字母取 26 字母之一；颜色 = 预设 / R,G,B（各 3 位 000-255）/ #RRGGBB。
+            </div>
+          </div>
+        </div>
+      </M3Card>
 
       {/* 图片头像（仅桌面端）：上传本地图片，优先于字母头像显示 */}
       {isDesktop && (
-        <Flex align="center" gap={3} wrap="wrap" mb={4}>
-          <Text fontSize="sm" color="pprimary">图片头像</Text>
-          <Button size="sm" variant="outline" borderColor="pborder" color="pprimary" onClick={() => void pickImage()}>
-            {draft.avatar ? '更换图片' : '上传图片头像'}
-          </Button>
-          {draft.avatar && (
-            <Button size="sm" variant="ghost" color="ptextmuted" onClick={() => setDraft({ ...draft, avatar: '' })}>
-              移除图片（改用字母头像）
-            </Button>
-          )}
-          <Text fontSize="xs" color="ptextmuted">图片头像优先显示；不选图片则用下方字母头像。</Text>
-        </Flex>
+        <M3Card padding="16px" style={{ marginBottom: '12px' }}>
+          <div style={FIELD_ROW}>
+            <span style={FIELD_LABEL}>图片头像</span>
+            <M3Button size="xs" variant="outlined" onClick={() => void pickImage()}>
+              {draft.avatar ? '更换图片' : '上传图片头像'}
+            </M3Button>
+            {draft.avatar && (
+              <M3Button size="xs" variant="text" onClick={() => setDraft({ ...draft, avatar: '' })}>
+                移除图片（改用字母头像）
+              </M3Button>
+            )}
+          </div>
+          <div style={{ fontSize: '12px', color: 'var(--on-surface-variant)' }}>
+            图片头像优先显示；不选图片则用下方字母头像。
+          </div>
+        </M3Card>
       )}
 
-      {/* 头像编辑：字母 */}
-      <Flex align="center" justify="space-between" gap={3} wrap="wrap" mb={3}>
-        <Text fontSize="sm" color="pprimary">字母</Text>
-        <Input size="sm" maxW="90px" value={draft.avatarLetter} maxLength={1}
-          onChange={(e) => setDraft({ ...draft, avatarLetter: e.target.value.toUpperCase() })} placeholder="A" />
-      </Flex>
-
-      {/* 头像编辑：预设色 */}
-      <Flex align="center" gap={2} wrap="wrap" mb={3}>
-        <Text fontSize="sm" color="pprimary" mr={1}>预设色</Text>
-        {AVATAR_PRESET_COLORS.map((c) => (
-          <Box key={c.name} as="button" type="button" title={c.name} w="26px" h="26px" borderRadius="full"
-            border={draft.avatarColor === c.name ? '2px solid var(--primary)' : '1px solid var(--outline-variant)'}
-            bg={c.value}
-            onClick={() => setDraft({ ...draft, avatarColor: c.name })}
+      <M3Card padding="18px">
+        {/* 头像编辑：字母 */}
+        <div style={FIELD_ROW}>
+          <span style={FIELD_LABEL}>字母</span>
+          <M3TextField
+            size="sm"
+            value={draft.avatarLetter}
+            onChange={(v) => setDraft({ ...draft, avatarLetter: v.toUpperCase() })}
+            maxLength={1}
+            placeholder="A"
+            ariaLabel="头像字母"
+            style={{ width: '96px' }}
           />
-        ))}
-      </Flex>
+        </div>
 
-      {/* 头像编辑：RGB / 十六进制 */}
-      <Flex align="center" gap={3} wrap="wrap" mb={3}>
-        <Text fontSize="sm" color="pprimary">自定义颜色</Text>
-        <Input size="sm" maxW="120px" value={draft.avatarColor} placeholder="R,G,B 或 #RRGGBB"
-          onChange={(e) => setDraft({ ...draft, avatarColor: e.target.value.trim() })} />
-        {!colorValid && <Text fontSize="xs" color="var(--error)">颜色格式：预设名 / R,G,B / #RRGGBB</Text>}
-        <Box w="26px" h="26px" borderRadius="full" bg={colorCss} border="1px solid var(--outline-variant)" />
-      </Flex>
+        {/* 头像编辑：预设色 */}
+        <div style={{ ...FIELD_ROW, justifyContent: 'flex-start' }}>
+          <span style={{ ...FIELD_LABEL, marginRight: '4px' }}>预设色</span>
+          {AVATAR_PRESET_COLORS.map((c) => (
+            <button
+              key={c.name}
+              type="button"
+              title={c.name}
+              aria-label={`头像颜色 ${c.name}`}
+              aria-pressed={draft.avatarColor === c.name}
+              onClick={() => setDraft({ ...draft, avatarColor: c.name })}
+              style={{
+                width: '28px',
+                height: '28px',
+                borderRadius: '999px',
+                border: draft.avatarColor === c.name ? '2px solid var(--primary)' : '1px solid var(--outline-variant)',
+                background: c.value,
+                cursor: 'pointer'
+              }}
+            />
+          ))}
+        </div>
 
-      <Flex align="center" justify="space-between" gap={3} wrap="wrap" mb={3}>
-        <Text fontSize="sm" color="pprimary">用户名</Text>
-        <Input size="sm" maxW="320px" value={draft.username} maxLength={20} onChange={(e) => setDraft({ ...draft, username: e.target.value })} placeholder="未设置用户名" />
-      </Flex>
-      <Flex align="center" justify="space-between" gap={3} wrap="wrap" mb={3}>
-        <Text fontSize="sm" color="pprimary">个性签名</Text>
-        <Input size="sm" maxW="320px" value={draft.signature} onChange={(e) => setDraft({ ...draft, signature: e.target.value })} placeholder="未设置签名" />
-      </Flex>
+        {/* 头像编辑：RGB / 十六进制 */}
+        <div style={FIELD_ROW}>
+          <span style={FIELD_LABEL}>自定义颜色</span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <M3TextField
+              size="sm"
+              value={draft.avatarColor}
+              onChange={(v) => setDraft({ ...draft, avatarColor: v.trim() })}
+              placeholder="R,G,B 或 #RRGGBB"
+              ariaLabel="自定义头像颜色"
+              error={!colorValid}
+              style={{ width: '150px' }}
+            />
+            <span
+              style={{
+                width: '28px',
+                height: '28px',
+                borderRadius: '999px',
+                background: colorCss,
+                border: '1px solid var(--outline-variant)',
+                flexShrink: 0
+              }}
+            />
+          </div>
+        </div>
+        {!colorValid && (
+          <div style={{ fontSize: '12px', color: 'var(--error)', marginBottom: '12px' }}>
+            颜色格式：预设名 / R,G,B / #RRGGBB
+          </div>
+        )}
 
-      <Flex gap={3} mt={4}>
-        <Button size="sm" variant="outline" borderColor="pborder" color="ptext" onClick={revert}>撤回</Button>
-        <Button size="sm" colorScheme="brand" isDisabled={!colorValid && !draft.avatar} onClick={save}>保存</Button>
-      </Flex>
-    </Box>
+        <div style={FIELD_ROW}>
+          <span style={FIELD_LABEL}>用户名</span>
+          <M3TextField
+            size="sm"
+            value={draft.username}
+            maxLength={20}
+            onChange={(v) => setDraft({ ...draft, username: v })}
+            placeholder="未设置用户名"
+            ariaLabel="用户名"
+            style={{ width: '320px', maxWidth: '100%' }}
+          />
+        </div>
+        <div style={FIELD_ROW}>
+          <span style={FIELD_LABEL}>个性签名</span>
+          <M3TextField
+            size="sm"
+            value={draft.signature}
+            onChange={(v) => setDraft({ ...draft, signature: v })}
+            placeholder="未设置签名"
+            ariaLabel="个性签名"
+            style={{ width: '320px', maxWidth: '100%' }}
+          />
+        </div>
+
+        <div style={{ display: 'flex', gap: '12px', marginTop: '16px' }}>
+          <M3Button size="s" variant="outlined" onClick={revert}>
+            撤回
+          </M3Button>
+          <M3Button size="s" variant="filled" disabled={!colorValid && !draft.avatar} onClick={save}>
+            保存
+          </M3Button>
+        </div>
+      </M3Card>
+    </div>
   )
 }

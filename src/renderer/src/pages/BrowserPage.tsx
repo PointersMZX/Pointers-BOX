@@ -1,60 +1,27 @@
-import {
-  AlertDialog,
-  AlertDialogBody,
-  AlertDialogContent,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogOverlay,
-  Box,
-  Button,
-  Flex,
-  HStack,
-  IconButton,
-  Input,
-  InputGroup,
-  InputLeftElement,
-  Text,
-  VStack
-} from '@chakra-ui/react'
-import {
-  FiArrowLeft,
-  FiArrowRight,
-  FiGlobe,
-  FiHome,
-  FiPlus,
-  FiRefreshCw,
-  FiSearch,
-  FiX
-} from 'react-icons/fi'
+// 内置浏览器（v2.8.0 M3E 重写）：按平台分发——桌面用 webview，安卓/鸿蒙用浏览器面板。
+// 桌面多标签浏览器：新建/关闭/拖拽排序；全部 webview 常驻挂载保留各标签会话；
+// 后台标签闲置休眠（默认 5 分钟，设置页可调）——超时标签卸载 webview 释放渲染进程。
+import { FiArrowLeft, FiArrowRight, FiGlobe, FiHome, FiPlus, FiRefreshCw, FiX } from 'react-icons/fi'
 import { useCallback, useEffect, useRef, useState, type DragEvent } from 'react'
-import {
-  DEFAULT_START_URL,
-  normalizeAddressInput
-} from '../../../shared/browser'
-import type {
-  PBoxWebview,
-  WebviewFailLoadEvent,
-  WebviewNavigateEvent
-} from '../types/webview'
+import { DEFAULT_START_URL, normalizeAddressInput } from '../../../shared/browser'
+import type { PBoxWebview, WebviewFailLoadEvent, WebviewNavigateEvent } from '../types/webview'
 import { useBrowserStore, shouldSleepTab } from '../store/browserStore'
 import { useUiStore } from '../store/uiStore'
 import { useDownloadStore } from '../store/downloadStore'
 import { backend } from '../platform'
 import EmptyState from '../components/EmptyState'
+import M3Button from '../components/m3/M3Button'
+import M3Dialog from '../components/m3/M3Dialog'
+import M3IconButton from '../components/m3/M3IconButton'
+import M3Progress from '../components/m3/M3Progress'
+import M3SearchBar from '../components/m3/M3SearchBar'
 import AndroidBrowserPage from './AndroidBrowserPage'
 
-// 内置浏览器（PRD 4.2）：按平台分发——桌面用 webview，安卓/鸿蒙用浏览器面板（v2.6.0 鸿蒙复用）
 export default function BrowserPage() {
   const platform = useUiStore((s) => s.platform)
-  return platform === 'android' || platform === 'harmony' ? (
-    <AndroidBrowserPage />
-  ) : (
-    <ElectronBrowserPage />
-  )
+  return platform === 'android' || platform === 'harmony' ? <AndroidBrowserPage /> : <ElectronBrowserPage />
 }
 
-// 桌面多标签浏览器（v2.0.0）：新建/关闭/拖拽排序；全部 webview 常驻挂载保留各标签会话
-// v2.1.0：后台标签闲置休眠（默认 5 分钟，设置页可调）——超时标签卸载 webview 释放渲染进程
 function ElectronBrowserPage() {
   const tabs = useBrowserStore((s) => s.tabs)
   const activeId = useBrowserStore((s) => s.activeId)
@@ -65,11 +32,8 @@ function ElectronBrowserPage() {
   const reorderTabs = useBrowserStore((s) => s.reorderTabs)
   const resetAllTabs = useBrowserStore((s) => s.resetAllTabs)
   const activeTab = tabs.find((t) => t.id === activeId) ?? tabs[0]
-  const cancelRef = useRef<HTMLButtonElement | null>(null)
-  // 休眠判定依据：设置里的闲置分钟数（0 = 永不）
   const sleepMinutes = useDownloadStore((s) => s.config?.tabSleepMinutes ?? 5)
 
-  // 每个 webview 的 ref 与首次挂载 URL（src 只在挂载时绑定，后续导航走 loadURL）
   const webviewRefs = useRef(new Map<string, PBoxWebview>())
   const initialUrls = useRef(new Map<string, string>())
   const lastUrls = useRef(new Map<string, string>())
@@ -84,13 +48,9 @@ function ElectronBrowserPage() {
   const [error, setError] = useState<string | null>(null)
   const [confirmReset, setConfirmReset] = useState(false)
   const [resetting, setResetting] = useState(false)
-  // 已发出 dom-ready 的 webview（此后才允许调用其方法，否则渲染进程抛错）
   const [readyTabs, setReadyTabs] = useState<Set<string>>(() => new Set())
-  // v2.1.0：当前应挂载 webview 的标签（活动标签 + 未休眠的后台标签）
   const [awakeIds, setAwakeIds] = useState<Set<string>>(() => new Set(tabs.map((t) => t.id)))
 
-  // 休眠 tick（60s）：把超时后台标签移出挂载集合（React 卸载 webview = 渲染进程销毁）
-  // 切回（setActive）后 tab 不在此集合 → 重新挂载 → src 取 initialUrls 当前 URL 加载
   useEffect(() => {
     if (sleepMinutes <= 0) {
       setAwakeIds(new Set(useBrowserStore.getState().tabs.map((t) => t.id)))
@@ -109,8 +69,6 @@ function ElectronBrowserPage() {
     return () => window.clearInterval(timer)
   }, [sleepMinutes])
 
-  // webview 卸载清理：休眠标签的 ready 状态与 initialUrls 记录一并清掉，
-  // 唤醒重挂时 src 需取该标签【当前】URL（而非首次挂载时的旧值）
   useEffect(() => {
     const missing = tabs.filter((t) => !awakeIds.has(t.id))
     if (missing.length === 0) return
@@ -125,7 +83,6 @@ function ElectronBrowserPage() {
     }
   }, [awakeIds, tabs])
 
-  // webview 事件绑定（ref 回调内幂等挂一次；处理器经 ref 读最新活动标签）
   const bindWebview = useCallback(
     (id: string) => (el: PBoxWebview | null): void => {
       if (!el) {
@@ -183,7 +140,6 @@ function ElectronBrowserPage() {
     []
   )
 
-  // 切换标签：地址栏与导航态跟随活动标签（仅在 webview 就绪后读取导航态）
   useEffect(() => {
     setAddress(activeTab?.url ?? DEFAULT_START_URL)
     setError(null)
@@ -198,8 +154,6 @@ function ElectronBrowserPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeId, readyTabs])
 
-  // 外部跳转（领取）或程序化导航：活动标签 URL 变化时加载。
-  // 未就绪的 webview 不调用 loadURL——挂载时 src 已指向新 URL，天然完成首次加载。
   useEffect(() => {
     const wv = webviewRefs.current.get(activeId)
     if (!wv || !activeTab || !readyTabs.has(activeId)) return
@@ -240,157 +194,150 @@ function ElectronBrowserPage() {
   }
 
   return (
-    <Box h="full" display="flex" flexDirection="column">
-      {/* 标签条（v2.0.0：新建/关闭/拖拽排序） */}
-      <Flex align="center" gap={1} px={2} pt={2} pb={1} overflowX="auto" sx={{ scrollbarWidth: 'none' }}>
-        {tabs.map((t, i) => (
-          <Flex
-            key={t.id}
-            draggable
-            onDragStart={() => {
-              dragIdx.current = i
-            }}
-            onDragOver={(e: DragEvent) => e.preventDefault()}
-            onDrop={() => reorderTabs(dragIdx.current, i)}
-            align="center"
-            gap={2}
-            px={3}
-            py={1.5}
-            minW="120px"
-            maxW="190px"
-            borderRadius="md"
-            fontSize="xs"
-            borderWidth="1px"
-            bg={t.id === activeId ? 'panelstrong' : 'transparent'}
-            color={t.id === activeId ? 'ptext' : 'ptextmuted'}
-            borderColor={t.id === activeId ? 'pborder' : 'transparent'}
-            cursor="pointer"
-            onClick={() => setActive(t.id)}
-            role="tab"
-            aria-selected={t.id === activeId}
-          >
-            <Text noOfLines={1} flex="1" title={t.url}>
-              {t.title}
-            </Text>
-            <Box
-              as="button"
-              aria-label={`关闭标签页：${t.title}`}
-              p={0.5}
-              borderRadius="sm"
-              color="ptextmuted"
-              _hover={{ bg: 'hoverbg', color: 'red.400' }}
-              onClick={(e: { stopPropagation: () => void }) => {
-                e.stopPropagation()
-                closeTab(t.id)
+    <div style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
+      {/* 标签条（新建/关闭/拖拽排序；M3E 胶囊标签） */}
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: '4px',
+          padding: '8px 12px 4px',
+          overflowX: 'auto',
+          scrollbarWidth: 'none'
+        }}
+      >
+        {tabs.map((t, i) => {
+          const active = t.id === activeId
+          return (
+            <div
+              key={t.id}
+              draggable
+              onDragStart={() => {
+                dragIdx.current = i
+              }}
+              onDragOver={(e: DragEvent) => e.preventDefault()}
+              onDrop={() => reorderTabs(dragIdx.current, i)}
+              role="tab"
+              aria-selected={active}
+              onClick={() => setActive(t.id)}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '6px',
+                padding: '6px 8px 6px 14px',
+                minWidth: '120px',
+                maxWidth: '200px',
+                borderRadius: '999px',
+                background: active ? 'var(--secondary-container)' : 'transparent',
+                color: active ? 'var(--on-secondary-container)' : 'var(--on-surface-variant)',
+                cursor: 'pointer',
+                flexShrink: 0,
+                transition: 'background-color .18s ease'
               }}
             >
-              <FiX size={11} />
-            </Box>
-          </Flex>
-        ))}
-        <IconButton
-          aria-label="新建标签页"
-          icon={<FiPlus />}
-          size="xs"
-          variant="ghost"
-          color="ptext"
-          flexShrink={0}
-          onClick={() => newTab()}
-        />
-      </Flex>
+              <span
+                title={t.url}
+                style={{
+                  flex: 1,
+                  fontSize: '12px',
+                  fontWeight: active ? 600 : 400,
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  whiteSpace: 'nowrap'
+                }}
+              >
+                {t.title}
+              </span>
+              <M3IconButton
+                ariaLabel={`关闭标签页：${t.title}`}
+                icon={<FiX size={12} />}
+                size="xs"
+                onClick={(e) => {
+                  e?.stopPropagation()
+                  closeTab(t.id)
+                }}
+              />
+            </div>
+          )
+        })}
+        <M3IconButton ariaLabel="新建标签页" title="新建标签页" icon={<FiPlus size={18} />} size="s" onClick={() => newTab()} />
+      </div>
 
-      {/* 导航控制栏（PRD 4.2：← → ⟳ 🏠 + 地址栏） */}
-      <Flex
-        as="form"
-        gap={2}
-        px={2}
-        pb={2}
-        bg="panel"
-        borderBottomWidth="1px"
-        borderColor="pborder"
-        className="pbox-glass"
-        position="relative"
-        zIndex={1}
+      {/* 导航控制栏（后退/前进/刷新/重置 + M3 搜索栏 + 前往） */}
+      <form
         onSubmit={(e) => {
           e.preventDefault()
           go(address)
         }}
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: '6px',
+          padding: '4px 12px 10px',
+          borderBottom: '1px solid var(--outline-variant)',
+          position: 'relative',
+          zIndex: 1,
+          flexWrap: 'wrap'
+        }}
       >
-        <HStack spacing={1}>
-          <IconButton
-            aria-label="后退"
-            icon={<FiArrowLeft />}
-            size="sm"
-            variant="ghost"
-            color="ptext"
-            isDisabled={!canBack}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '2px' }}>
+          <M3IconButton
+            ariaLabel="后退"
+            icon={<FiArrowLeft size={18} />}
+            size="s"
+            disabled={!canBack}
             onClick={() => webviewRefs.current.get(activeId)?.goBack()}
           />
-          <IconButton
-            aria-label="前进"
-            icon={<FiArrowRight />}
-            size="sm"
-            variant="ghost"
-            color="ptext"
-            isDisabled={!canForward}
+          <M3IconButton
+            ariaLabel="前进"
+            icon={<FiArrowRight size={18} />}
+            size="s"
+            disabled={!canForward}
             onClick={() => webviewRefs.current.get(activeId)?.goForward()}
           />
-          <IconButton
-            aria-label="刷新"
-            icon={<FiRefreshCw />}
-            size="sm"
-            variant="ghost"
-            color="ptext"
+          <M3IconButton
+            ariaLabel="刷新"
+            icon={<FiRefreshCw size={17} />}
+            size="s"
             onClick={() => {
               setLoading(true)
               webviewRefs.current.get(activeId)?.reload()
             }}
           />
-          <IconButton
-            aria-label="重置（清除登录状态）"
-            icon={<FiHome />}
-            size="sm"
-            variant="ghost"
-            color="ptext"
+          <M3IconButton
+            ariaLabel="重置（清除登录状态）"
+            title="重置（清除登录状态）"
+            icon={<FiHome size={17} />}
+            size="s"
             onClick={() => setConfirmReset(true)}
           />
-        </HStack>
-        <InputGroup size="sm" flex="1">
-          <InputLeftElement pointerEvents="none">
-            <FiSearch color="var(--pbox-accent)" />
-          </InputLeftElement>
-          <Input
-            bg="pinput"
-            borderColor="pborder"
-            color="ptext"
-            _placeholder={{ color: 'ptextmuted' }}
-            value={address}
-            onChange={(e) => setAddress(e.target.value)}
-            placeholder="输入网址，回车访问"
-            spellCheck={false}
-          />
-        </InputGroup>
-        <Button size="sm" colorScheme="brand" type="submit" isLoading={loading}>
-          前往
-        </Button>
-      </Flex>
+        </div>
+        <M3SearchBar
+          value={address}
+          onChange={setAddress}
+          placeholder="输入网址，回车访问"
+          ariaLabel="地址栏"
+          style={{ flex: '1 1 240px', height: '44px', minWidth: '160px' }}
+        />
+        <M3Button size="s" variant="filled" type="submit">
+          {loading ? '加载中…' : '前往'}
+        </M3Button>
+      </form>
 
       {/* 加载进度指示 */}
-      <Box h="2px" bg="pborder">
-        <Box h="100%" w={loading ? '35%' : '0%'} bg="brand.500" transition="width .6s ease" />
-      </Box>
+      <M3Progress value={loading ? 35 : 0} height={2} ariaLabel="页面加载进度" style={{ borderRadius: 0 }} />
 
-      {/* WebView 多标签（活动标签 + 未休眠后台标签挂载；v2.1.0 休眠标签卸载释放内存） */}
-      <Box flex="1" minH={0} position="relative" bg="white">
+      {/* WebView 多标签（活动标签 + 未休眠后台标签挂载；休眠标签卸载释放内存） */}
+      <div style={{ flex: 1, minHeight: 0, position: 'relative', background: 'var(--surface)' }}>
         {error ? (
           <EmptyState
             icon={<FiGlobe />}
             title="页面无法访问"
             description={error}
             action={
-              <Button size="sm" variant="outline" onClick={() => go(address)}>
+              <M3Button size="s" variant="outlined" onClick={() => go(address)}>
                 重试
-              </Button>
+              </M3Button>
             }
           />
         ) : null}
@@ -413,42 +360,35 @@ function ElectronBrowserPage() {
             />
           ) : null
         )}
-      </Box>
+      </div>
 
-      {/* 重置确认框（PRD 4.2：点 🏠 → 确认后清除登录状态） */}
-      <AlertDialog
-        isOpen={confirmReset}
-        leastDestructiveRef={cancelRef}
+      {/* 重置确认框 */}
+      <M3Dialog
+        open={confirmReset}
         onClose={() => setConfirmReset(false)}
+        ariaLabel="重置浏览器会话"
+        title="重置浏览器会话"
+        maxW="420px"
+        actions={
+          <>
+            <M3Button size="s" variant="text" onClick={() => setConfirmReset(false)}>
+              取消
+            </M3Button>
+            <M3Button size="s" variant="danger" disabled={resetting} onClick={() => void doReset()}>
+              {resetting ? '重置中…' : '确认重置'}
+            </M3Button>
+          </>
+        }
       >
-        <AlertDialogOverlay>
-          <AlertDialogContent>
-            <AlertDialogHeader fontSize="lg">重置浏览器会话</AlertDialogHeader>
-            <AlertDialogBody>
-              <VStack align="start" spacing={1}>
-                <Text>将清除浏览器的 Cookie、缓存与登录状态，所有标签回到起始页。</Text>
-                <Text fontSize="sm" color="gray.500">
-                  此操作不可撤销，确定继续吗？
-                </Text>
-              </VStack>
-            </AlertDialogBody>
-            <AlertDialogFooter>
-              <Button ref={cancelRef} size="sm" onClick={() => setConfirmReset(false)}>
-                取消
-              </Button>
-              <Button
-                size="sm"
-                colorScheme="red"
-                ml={3}
-                isLoading={resetting}
-                onClick={() => void doReset()}
-              >
-                确认重置
-              </Button>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialogOverlay>
-      </AlertDialog>
-    </Box>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+          <p style={{ margin: 0, fontSize: '14px', lineHeight: '20px', color: 'var(--on-surface)' }}>
+            将清除浏览器的 Cookie、缓存与登录状态，所有标签回到起始页。
+          </p>
+          <p style={{ margin: 0, fontSize: '12px', color: 'var(--on-surface-variant)' }}>
+            此操作不可撤销，确定继续吗？
+          </p>
+        </div>
+      </M3Dialog>
+    </div>
   )
 }

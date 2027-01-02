@@ -1,26 +1,17 @@
-import {
-  Badge,
-  Box,
-  Button,
-  Flex,
-  Heading,
-  HStack,
-  Icon,
-  IconButton,
-  Progress,
-  Stack,
-  Text,
-  Tooltip,
-  useToast,
-  VStack
-} from '@chakra-ui/react'
-import { FiDownload, FiFolder, FiEdit, FiPause, FiPlay, FiX } from 'react-icons/fi'
+// 下载管理（v2.8.0 M3E 重写）：M3 顶栏 + 下载路径卡（显示/更改/锁定/打开文件夹）+
+// 下载历史卡（设置开启时）+ 进行中任务卡（M3 线性进度 + 图标按钮）。
+import { useToast } from '@chakra-ui/react'
+import { FiDownload, FiEdit, FiFolder, FiPause, FiPlay, FiX } from 'react-icons/fi'
 import { useEffect, useState } from 'react'
-import type { DownloadTask } from '../../../shared/types'
+import type { DownloadHistoryEntry, DownloadTask } from '../../../shared/types'
+import M3Button from '../components/m3/M3Button'
+import M3Card from '../components/m3/M3Card'
+import M3IconButton from '../components/m3/M3IconButton'
+import M3Progress from '../components/m3/M3Progress'
+import M3TopBar from '../components/m3/M3TopBar'
 import { useDownloadStore } from '../store/downloadStore'
 import { useUiStore } from '../store/uiStore'
 import { backend } from '../platform'
-import type { DownloadHistoryEntry } from '../../../shared/types'
 import { formatBytes, percentOf } from '../utils/format'
 
 function TaskRow({ task, isAndroid }: { task: DownloadTask; isAndroid: boolean }) {
@@ -30,77 +21,82 @@ function TaskRow({ task, isAndroid }: { task: DownloadTask; isAndroid: boolean }
   const resume = useDownloadStore((s) => s.resume)
   const cancel = useDownloadStore((s) => s.cancel)
   return (
-    <Box p={3} className="pbox-glass">
-      <HStack justify="space-between" mb={2}>
-        <HStack minW={0} spacing={2}>
+    <M3Card padding="16px">
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', marginBottom: '10px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
           {task.source === 'update' && (
-            <Text fontSize="xs" color="brand.400" flexShrink={0}>
-              [更新包]
-            </Text>
+            <span
+              style={{
+                flexShrink: 0,
+                padding: '0 8px',
+                height: '22px',
+                lineHeight: '22px',
+                borderRadius: '999px',
+                background: 'var(--primary-container)',
+                color: 'var(--on-primary-container)',
+                fontSize: '11px',
+                fontWeight: 600
+              }}
+            >
+              更新包
+            </span>
           )}
-          <Text fontSize="sm" noOfLines={1} title={task.filename} color="ptext">
+          <span
+            style={{
+              fontSize: '14px',
+              fontWeight: 600,
+              color: 'var(--on-surface)',
+              whiteSpace: 'normal',
+              wordBreak: 'break-all'
+            }}
+            title={task.filename}
+          >
             {task.filename}
-          </Text>
-        </HStack>
-        <HStack flexShrink={0} spacing={1}>
-          <Text fontSize="xs" color="ptextmuted">
-            {known
-              ? `${formatBytes(task.received)} / ${formatBytes(task.total)}`
-              : formatBytes(task.received)}
-            {task.bytesPerSecond > 0 && !task.paused
-              ? ` · ${formatBytes(task.bytesPerSecond)}/s`
-              : ''}
-          </Text>
-          {/* 更新包由 updater 管理，不提供暂停/取消；Android 走系统 DownloadManager 无暂停/恢复，仅可取消 */}
+          </span>
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '4px', flexShrink: 0 }}>
+          <span style={{ fontSize: '12px', color: 'var(--on-surface-variant)', whiteSpace: 'nowrap' }}>
+            {known ? `${formatBytes(task.received)} / ${formatBytes(task.total)}` : formatBytes(task.received)}
+            {task.bytesPerSecond > 0 && !task.paused ? ` · ${formatBytes(task.bytesPerSecond)}/s` : ''}
+          </span>
           {task.source === 'browser' && (
             <>
               {!isAndroid && (
-                <Tooltip label={task.paused ? '继续下载' : '暂停下载'}>
-                  <IconButton
-                    aria-label={task.paused ? '继续下载' : '暂停下载'}
-                    icon={task.paused ? <FiPlay /> : <FiPause />}
-                    size="xs"
-                    variant="ghost"
-                    color="ptext"
-                    onClick={() => void (task.paused ? resume(task.id) : pause(task.id))}
-                  />
-                </Tooltip>
-              )}
-              <Tooltip label="取消下载">
-                <IconButton
-                  aria-label="取消下载"
-                  icon={<FiX />}
+                <M3IconButton
+                  ariaLabel={task.paused ? '继续下载' : '暂停下载'}
+                  title={task.paused ? '继续下载' : '暂停下载'}
+                  icon={task.paused ? <FiPlay size={15} /> : <FiPause size={15} />}
                   size="xs"
-                  variant="ghost"
-                  color="ptext"
-                  _hover={{ color: 'red.400' }}
-                  onClick={() => void cancel(task.id)}
+                  onClick={() => void (task.paused ? resume(task.id) : pause(task.id))}
                 />
-              </Tooltip>
+              )}
+              <M3IconButton
+                ariaLabel="取消下载"
+                title="取消下载"
+                icon={<FiX size={15} />}
+                size="xs"
+                onClick={() => void cancel(task.id)}
+              />
             </>
           )}
-        </HStack>
-      </HStack>
-      <HStack spacing={3}>
-        <Progress
-          flex="1"
-          size="sm"
-          colorScheme={task.paused ? 'gray' : 'brand'}
+        </div>
+      </div>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+        <M3Progress
           value={percent}
-          hasStripe={!task.paused}
-          isAnimated={!task.paused}
+          height={4}
+          color={task.paused ? 'var(--outline)' : 'var(--primary)'}
+          ariaLabel={`下载进度：${task.filename}`}
+          style={{ flex: 1 }}
         />
-        <Text fontSize="xs" color="ptextmuted" w="64px" textAlign="right">
+        <span style={{ fontSize: '12px', color: 'var(--on-surface-variant)', width: '56px', textAlign: 'right', flexShrink: 0 }}>
           {task.paused ? '已暂停' : `${percent.toFixed(0)}%`}
-        </Text>
-      </HStack>
-    </Box>
+        </span>
+      </div>
+    </M3Card>
   )
 }
 
-// 下载管理（PRD 4.3）：路径显示/更改/锁定 + 进行中任务 + 打开文件夹
-// v2.5.0：Android 恢复下载管理——系统 DownloadManager 固定 Downloads 目录（不可更改）、
-// "打开文件夹"=系统下载记录、无暂停/恢复（TaskRow 内隐藏）、无 App 内历史卡
 export default function DownloadsPage() {
   const tasks = useDownloadStore((s) => s.tasks)
   const config = useDownloadStore((s) => s.config)
@@ -110,22 +106,18 @@ export default function DownloadsPage() {
   const isAndroid = useUiStore((s) => s.platform) === 'android'
   const toast = useToast()
 
-  // 事件订阅已提升至 App 全局（ThemedShell），此处仅加载本地配置
   useEffect(() => {
     void loadConfig()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  // 下载中锁定路径（PRD 4.3）
   const hasActive = tasks.length > 0
 
-  // 下载历史（v2.0.0：keepDownloadHistory 开关开启时展示）
   const [history, setHistory] = useState<DownloadHistoryEntry[]>([])
   useEffect(() => {
     if (!config?.keepDownloadHistory) return
     void backend.listDownloadHistory().then(setHistory).catch(() => {})
   }, [config?.keepDownloadHistory, tasks])
-
 
   const onChangeDir = async (): Promise<void> => {
     if (hasActive) {
@@ -137,76 +129,93 @@ export default function DownloadsPage() {
   }
 
   return (
-    <Box p={6}>
-      <Heading size="md" mb={4} color="ptext">
-        下载管理
-      </Heading>
+    <div style={{ padding: '4px 24px 24px', maxWidth: '900px' }}>
+      <M3TopBar title="下载管理" mb={16} />
 
-      {/* 下载路径（PRD 4.3：显示当前路径 + 更改 + 下载中锁定 + 打开文件夹） */}
-      <Box p={4} mb={6} className="pbox-glass">
-        <Flex align="center" justify="space-between" gap={3} wrap="wrap">
-          <HStack minW={0}>
-            <Icon as={FiFolder} color="brand.400" />
-            <Text fontSize="sm" fontWeight="semibold" flexShrink={0} color="ptext">
-              当前下载目录
-            </Text>
-            <Text fontSize="sm" color="ptextmuted" isTruncated title={config?.downloadDir ?? ''}>
-              {config?.downloadDir ?? '加载中…'}
-            </Text>
-          </HStack>
-          <HStack>
+      {/* 下载路径 */}
+      <M3Card padding="16px 18px" style={{ marginBottom: '16px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0, flex: 1 }}>
+            <span
+              aria-hidden
+              style={{
+                width: '36px',
+                height: '36px',
+                borderRadius: '999px',
+                background: 'var(--primary-container)',
+                color: 'var(--on-primary-container)',
+                display: 'grid',
+                placeItems: 'center',
+                flexShrink: 0
+              }}
+            >
+              <FiFolder size={18} />
+            </span>
+            <div style={{ minWidth: 0 }}>
+              <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--on-surface)' }}>当前下载目录</div>
+              <div
+                title={config?.downloadDir ?? ''}
+                style={{
+                  fontSize: '12px',
+                  lineHeight: '18px',
+                  color: 'var(--on-surface-variant)',
+                  whiteSpace: 'normal',
+                  wordBreak: 'break-all'
+                }}
+              >
+                {config?.downloadDir ?? '加载中…'}
+              </div>
+            </div>
+          </div>
+          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
             {!isAndroid && (
-              <Button
-                size="sm"
-                variant="outline"
-                leftIcon={<FiEdit />}
-                isDisabled={hasActive}
-                borderColor="pborder"
-                color="ptext"
-                _hover={{ bg: 'hoverbg' }}
+              <M3Button
+                size="s"
+                variant="outlined"
+                leading={<FiEdit size={15} />}
+                disabled={hasActive}
                 onClick={() => void onChangeDir()}
               >
                 更改
-              </Button>
+              </M3Button>
             )}
-            <Button
-              size="sm"
-              variant="outline"
-              leftIcon={<FiFolder />}
-              borderColor="pborder"
-              color="ptext"
-              _hover={{ bg: 'hoverbg' }}
-              onClick={() => void openFolder()}
-            >
+            <M3Button size="s" variant="tonal" leading={<FiFolder size={15} />} onClick={() => void openFolder()}>
               {isAndroid ? '打开系统下载记录' : '打开文件夹'}
-            </Button>
-          </HStack>
-        </Flex>
+            </M3Button>
+          </div>
+        </div>
         {!isAndroid && hasActive && (
-          <Text fontSize="xs" color="orange.300" mt={2}>
+          <div style={{ fontSize: '12px', color: 'var(--error)', marginTop: '10px' }}>
             有任务正在下载，路径更改已锁定
-          </Text>
+          </div>
         )}
-      </Box>
+      </M3Card>
 
-      {/* 下载历史（v2.0.0：设置内"保留下载历史"开启时展示；App 内历史仅桌面，Android 记录在系统 DownloadManager） */}
+      {/* 下载历史（设置开启时展示；App 内历史仅桌面） */}
       {!isAndroid && config?.keepDownloadHistory && (
-        <Box p={4} mb={4} className="pbox-glass">
-          <Flex align="center" justify="space-between" mb={3}>
-            <HStack>
-              <Text fontWeight="bold" color="ptext" fontSize="sm">
-                下载历史
-              </Text>
-              <Badge borderRadius="full" fontSize="2xs" colorScheme="gray" variant="subtle">
+        <M3Card padding="16px 18px" style={{ marginBottom: '16px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <span style={{ fontSize: '14px', fontWeight: 700, color: 'var(--on-surface)' }}>下载历史</span>
+              <span
+                style={{
+                  padding: '0 8px',
+                  height: '22px',
+                  lineHeight: '22px',
+                  borderRadius: '999px',
+                  background: 'var(--secondary-container)',
+                  color: 'var(--on-secondary-container)',
+                  fontSize: '11px',
+                  fontWeight: 600
+                }}
+              >
                 {history.length}
-              </Badge>
-            </HStack>
-            <Button
+              </span>
+            </div>
+            <M3Button
               size="xs"
-              variant="ghost"
-              color="ptextmuted"
-              _hover={{ color: 'red.400' }}
-              isDisabled={history.length === 0}
+              variant="text"
+              disabled={history.length === 0}
               onClick={async () => {
                 await backend.clearDownloadHistory()
                 setHistory([])
@@ -214,63 +223,101 @@ export default function DownloadsPage() {
               }}
             >
               清空历史
-            </Button>
-          </Flex>
+            </M3Button>
+          </div>
           {history.length === 0 ? (
-            <Text fontSize="xs" color="ptextmuted">
+            <div style={{ fontSize: '12px', color: 'var(--on-surface-variant)' }}>
               暂无历史记录（完成的下载将出现在这里）
-            </Text>
+            </div>
           ) : (
-            <Stack spacing={2}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
               {history.map((h) => (
-                <Flex key={h.id + String(h.completedAt)} align="center" gap={3} wrap="wrap">
-                  <Box minW={0} flex="1">
-                    <Text fontSize="sm" color="ptext" noOfLines={1} title={h.filename}>
+                <div key={h.id + String(h.completedAt)} style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+                  <div style={{ minWidth: 0, flex: 1 }}>
+                    <div
+                      style={{
+                        fontSize: '13px',
+                        fontWeight: 600,
+                        color: 'var(--on-surface)',
+                        whiteSpace: 'normal',
+                        wordBreak: 'break-all'
+                      }}
+                      title={h.filename}
+                    >
                       {h.filename}
-                    </Text>
-                    <Text fontSize="2xs" color="ptextmuted" noOfLines={1} title={h.path}>
+                    </div>
+                    <div
+                      style={{
+                        fontSize: '11px',
+                        lineHeight: '16px',
+                        color: 'var(--on-surface-variant)',
+                        whiteSpace: 'normal',
+                        wordBreak: 'break-all'
+                      }}
+                      title={h.path}
+                    >
                       {h.path}
-                    </Text>
-                  </Box>
-                  <Text fontSize="2xs" color="ptextmuted" flexShrink={0}>
+                    </div>
+                  </div>
+                  <span style={{ fontSize: '11px', color: 'var(--on-surface-variant)', flexShrink: 0 }}>
                     {formatBytes(h.total)} · {new Date(h.completedAt).toLocaleString('zh-CN')}
-                  </Text>
-                  <Button
-                    size="2xs"
-                    variant="outline"
-                    borderColor="pborder"
-                    color="ptext"
-                    flexShrink={0}
+                  </span>
+                  <M3Button
+                    size="xs"
+                    variant="outlined"
                     onClick={async () => {
                       const ok = await backend.openPath(h.path)
                       if (!ok) toast({ title: '无法打开文件位置', status: 'warning', duration: 2000, position: 'top' })
                     }}
                   >
                     打开位置
-                  </Button>
-                </Flex>
+                  </M3Button>
+                </div>
               ))}
-            </Stack>
+            </div>
           )}
-        </Box>
+        </M3Card>
       )}
 
-      {/* 进行中任务（完成后自动从列表消失） */}
-      <Stack spacing={3}>
+      {/* 进行中任务 */}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
         {tasks.length > 0 ? (
           tasks.map((t) => <TaskRow key={t.id} task={t} isAndroid={isAndroid} />)
         ) : (
-          <VStack py={16} spacing={2} color="ptextmuted">
-            <FiDownload size={40} />
-            <Text fontSize="lg" fontWeight="semibold">
-              暂无进行中的下载
-            </Text>
-            <Text fontSize="sm">
-              {isAndroid ? '在内置浏览器中触发下载后，任务与进度将显示在这里' : '在浏览器中触发下载后，任务将显示在这里'}
-            </Text>
-          </VStack>
+          <div
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              gap: '10px',
+              padding: '64px 16px',
+              color: 'var(--on-surface-variant)',
+              textAlign: 'center'
+            }}
+          >
+            <span
+              aria-hidden
+              style={{
+                width: '64px',
+                height: '64px',
+                borderRadius: '999px',
+                background: 'var(--primary-container)',
+                color: 'var(--on-primary-container)',
+                display: 'grid',
+                placeItems: 'center'
+              }}
+            >
+              <FiDownload size={26} />
+            </span>
+            <span style={{ fontSize: '18px', fontWeight: 600, color: 'var(--on-surface)' }}>暂无进行中的下载</span>
+            <span style={{ fontSize: '13px' }}>
+              {isAndroid
+                ? '在内置浏览器中触发下载后，任务与进度将显示在这里'
+                : '在浏览器中触发下载后，任务将显示在这里'}
+            </span>
+          </div>
         )}
-      </Stack>
-    </Box>
+      </div>
+    </div>
   )
 }

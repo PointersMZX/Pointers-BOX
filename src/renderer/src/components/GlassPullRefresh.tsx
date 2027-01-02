@@ -1,4 +1,3 @@
-import { Box, Flex, Text } from '@chakra-ui/react'
 import { animate, motion, useMotionValue, useTransform } from 'framer-motion'
 import {
   useCallback,
@@ -9,8 +8,9 @@ import {
   type ReactNode,
   type TouchEvent as ReactTouchEvent
 } from 'react'
-import { FiRefreshCw } from 'react-icons/fi'
+import { FiArrowDown } from 'react-icons/fi'
 import { canStartPull, dampedPull, shouldTakeOverGesture } from '../utils/ptrGesture'
+import M3LoadingIndicator from './m3/M3LoadingIndicator'
 
 interface Props {
   /** 下拉刷新回调（异步）；完成后自动收起指示器 */
@@ -25,12 +25,11 @@ const START_AT = 10 // 接管手势前的容忍位移（小于它视为点击/�
 const RESIST = 0.55 // 阻尼系数（跟手但带阻力）
 
 /**
- * 液态玻璃下拉刷新（v2.1.0 重写）：
- * 1. 手势只能从空白区域发起（pointerdown 命中交互元素/资源卡片则不启动）——
- *    修复"下拉误触进入详情页"；
- * 2. 触摸端：下拉超过 START_AT 后 preventDefault 接管手势——
- *    修复 Android/触屏"拉不出来或来回弹"（原 touchAction:pan-y 被浏览器滚动接管后发出 pointercancel）；
- * 3. 指示器（玻璃圆盘）住进下拉出来的空白区域顶部，内容跟随下拉平滑回弹（高阻尼，无过冲晃动）。
+ * M3E 下拉刷新（v2.8.0）：
+ * 1. 手势只能从空白区域发起（pointerdown 命中交互元素/资源卡片则不启动）；
+ * 2. 触摸端：下拉超过 START_AT 后 preventDefault 接管手势；
+ * 3. 指示器 = M3 色调小圆盘（surfaceContainerHigh + 海拔 2）：下拉时箭头旋转，
+ *    加载中显示 M3E 形状变形加载指示器，完成时扩散波纹。
  */
 export default function GlassPullRefresh({ onRefresh, children }: Props) {
   const containerRef = useRef<HTMLDivElement>(null)
@@ -43,6 +42,7 @@ export default function GlassPullRefresh({ onRefresh, children }: Props) {
   const pull = useMotionValue(0)
   const discScale = useTransform(pull, [0, THRESHOLD, 130], [0.6, 1, 1.06])
   const discOpacity = useTransform(pull, [6, 36], [0, 1])
+  const arrowRotate = useTransform(pull, [0, THRESHOLD], [0, 180])
   const contentY = useTransform(pull, (v) => v * 0.5)
 
   const setPhaseSafe = (p: Phase): void => {
@@ -58,7 +58,6 @@ export default function GlassPullRefresh({ onRefresh, children }: Props) {
     }, 380)
   }, [pull])
 
-  // 各分支统一回弹（收敛：高阻尼，不产生来回晃动）
   const springBack = useCallback((): void => {
     animate(pull, 0, { type: 'spring', stiffness: 340, damping: 28 })
   }, [pull])
@@ -67,7 +66,6 @@ export default function GlassPullRefresh({ onRefresh, children }: Props) {
     if (phaseRef.current === 'loading' || phaseRef.current === 'rippling') return
     const el = containerRef.current
     if (!el || el.scrollTop > 0) return
-    // v2.1.0：仅空白区域可作为手势起点（命中按钮/卡片/链接则让点击正常工作）
     if (!canStartPull(e.target)) return
     startYRef.current = e.clientY
     pullingRef.current = true
@@ -108,12 +106,9 @@ export default function GlassPullRefresh({ onRefresh, children }: Props) {
       setPhaseSafe('idle')
       springBack()
     }
-    // v2.1.0：所有分支结束都复位误触抑制标记（原实现只在下一次 click 时消费，存在漏吞一次点击的窗口）
     if (phaseRef.current === 'idle') window.setTimeout(() => { suppressClickRef.current = false }, 0)
   }
 
-  // 触摸端手势接管：scrollTop 到顶后向下移动 → preventDefault 阻止浏览器滚动/回弹抢占
-  // （React 合成事件默认 passive，需在容器上原生绑定 non-passive listener，见下方 useEffect）
   const onTouchMoveRef = useRef<(e: TouchEvent) => void>(() => {})
   onTouchMoveRef.current = (e: TouchEvent): void => {
     if (!pullingRef.current || phaseRef.current !== 'pulling') return
@@ -131,12 +126,10 @@ export default function GlassPullRefresh({ onRefresh, children }: Props) {
     const el = containerRef.current
     if (!el) return
     const onNativeTouchMove = (e: TouchEvent): void => onTouchMoveRef.current(e)
-    // non-passive：允许 preventDefault（Chrome 56+ 对 touchmove 默认 passive）
     el.addEventListener('touchmove', onNativeTouchMove, { passive: false })
     return () => el.removeEventListener('touchmove', onNativeTouchMove)
   }, [])
 
-  // 抑制下拉后的误触点击（capture 阶段拦截一次）
   useEffect(() => {
     const el = containerRef.current
     if (!el) return
@@ -161,19 +154,15 @@ export default function GlassPullRefresh({ onRefresh, children }: Props) {
           : '下拉刷新'
 
   return (
-    <Box
+    <div
       ref={containerRef}
-      position="relative"
-      h="full"
-      minH={0}
-      overflowY="auto"
+      style={{ position: 'relative', height: '100%', minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain' }}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
       onPointerCancel={onPointerUp}
-      style={{ overscrollBehavior: 'contain' }}
     >
-      {/* 玻璃圆盘指示器：住进下拉出来的空白区域顶部 */}
+      {/* 指示器圆盘：住进下拉出来的空白区域顶部 */}
       <motion.div
         aria-hidden
         style={{
@@ -190,10 +179,16 @@ export default function GlassPullRefresh({ onRefresh, children }: Props) {
           pointerEvents: 'none'
         }}
       >
-        <Box className="pbox-ptr-disc" w="68px" h="68px">
-          {phase === 'loading' && <FiRefreshCw color="#e2e8f0" size={20} style={{ animation: 'spin 1s linear infinite' }} />}
-        </Box>
-        {phase === 'rippling' && <Box className="pbox-ptr-ring" />}
+        <div className="pbox-ptr-disc" style={{ position: 'relative', left: 0, top: 0, marginLeft: 0 }}>
+          {phase === 'loading' ? (
+            <M3LoadingIndicator size={40} />
+          ) : (
+            <motion.span style={{ rotate: arrowRotate, display: 'inline-flex', color: 'var(--primary)' }}>
+              <FiArrowDown size={22} />
+            </motion.span>
+          )}
+        </div>
+        {phase === 'rippling' && <div className="pbox-ptr-ring" />}
       </motion.div>
 
       {/* 状态文字 */}
@@ -209,13 +204,13 @@ export default function GlassPullRefresh({ onRefresh, children }: Props) {
           pointerEvents: 'none'
         }}
       >
-        <Text fontSize="xs" color="ptextmuted" whiteSpace="nowrap">
+        <span style={{ fontSize: '12px', lineHeight: '16px', color: 'var(--on-surface-variant)', whiteSpace: 'nowrap' }}>
           {label}
-        </Text>
+        </span>
       </motion.div>
 
       {/* 列表内容（跟随下拉 / 平滑归位） */}
       <motion.div style={{ y: contentY }}>{children}</motion.div>
-    </Box>
+    </div>
   )
 }

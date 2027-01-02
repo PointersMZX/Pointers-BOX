@@ -1,31 +1,25 @@
+// 资源库（v2.8.0 M3E 重写）：桌面左侧分类列表（surfaceContainerLow 面板）+ 右侧内容；
+// 窄屏分类条（M3 筛选芯片）；M3 搜索栏 + 排序菜单 + 刷新；资源卡片网格；居中 M3 详情弹窗。
 import {
-  Badge,
-  Box,
-  Button,
-  Flex,
-  HStack,
-  Icon,
-  Input,
-  InputGroup,
-  InputLeftElement,
-  Menu,
-  MenuButton,
-  MenuItem,
-  MenuList,
-  SimpleGrid,
-  Text,
-  useDisclosure,
-  VStack
-} from '@chakra-ui/react'
-import { FiBookOpen, FiCheck, FiChevronDown, FiChevronUp, FiFilter, FiRefreshCw, FiSearch } from 'react-icons/fi'
+  FiBookOpen,
+  FiCheck,
+  FiChevronDown,
+  FiChevronUp,
+  FiFilter,
+  FiRefreshCw,
+  FiSearch
+} from 'react-icons/fi'
 import { useEffect, useMemo, useState } from 'react'
 import type { Resource } from '../../../shared/types'
-import { Skeleton } from '@chakra-ui/react'
 import EmptyState from '../components/EmptyState'
 import ResourceCard from '../components/ResourceCard'
 import ResourceDetailModal from '../components/ResourceDetailModal'
 import GlassPullRefresh from '../components/GlassPullRefresh'
 import { CardGridSkeleton } from '../components/Skeletons'
+import M3Button from '../components/m3/M3Button'
+import M3Chip from '../components/m3/M3Chip'
+import M3SearchBar from '../components/m3/M3SearchBar'
+import M3TopBar from '../components/m3/M3TopBar'
 import { useDataStore } from '../store/dataStore'
 import { useFavoritesStore } from '../store/favoritesStore'
 import {
@@ -50,19 +44,25 @@ function readSort(): SortMode {
   }
 }
 
-// 资源库（v2.0.0）：分类树/分类条 + 4 种排序 + 液态玻璃下拉刷新 + 居中详情弹窗
+const GRID: React.CSSProperties = {
+  display: 'grid',
+  gridTemplateColumns: 'repeat(auto-fill, minmax(270px, 1fr))',
+  gap: '12px',
+  alignItems: 'start'
+}
+
 export default function LibraryPage() {
   const resources = useDataStore((s) => s.resources)
   const loaded = useDataStore((s) => s.loaded)
-  const loading = useDataStore((s) => s.loading)
   const refreshData = useDataStore((s) => s.refresh)
   const [category, setCategory] = useState<string>(ALL_CATEGORY)
   const [keyword, setKeyword] = useState('')
   const [collapsed, setCollapsed] = useState(false)
   const [sort, setSort] = useState<SortMode>(readSort)
+  const [sortOpen, setSortOpen] = useState(false)
   const [selected, setSelected] = useState<Resource | null>(null)
+  const [detailOpen, setDetailOpen] = useState(false)
   const [refreshing, setRefreshing] = useState(false)
-  const { isOpen, onOpen, onClose } = useDisclosure()
 
   useEffect(() => {
     try {
@@ -75,7 +75,6 @@ export default function LibraryPage() {
   const favIds = useFavoritesStore((s) => s.ids)
   const tree = useMemo(() => {
     const base = buildCategoryTree(resources)
-    // 收藏虚拟分类（有收藏时显示在「全部」之后）
     if (favIds.size > 0) {
       base.splice(1, 0, { name: FAV_CATEGORY, count: favIds.size })
     }
@@ -92,10 +91,9 @@ export default function LibraryPage() {
 
   const openDetail = (r: Resource): void => {
     setSelected(r)
-    onOpen()
+    setDetailOpen(true)
   }
 
-  // v2.3.2：手动刷新 = 强刷拉取服务器最新资源库（带缓存击穿），与下拉刷新同链路
   const onRefresh = async (): Promise<void> => {
     setRefreshing(true)
     try {
@@ -106,16 +104,11 @@ export default function LibraryPage() {
   }
 
   if (!loaded) {
-    // v2.3.0：加载骨架（保持页面形制，避免加载完成时布局跳动）
     return (
-      <Box h="full" display="flex">
-        <Box flex="1" minW={0} h="full">
-          <Box p={6}>
-            <Skeleton height="16px" width="220px" mb={4} />
-            <CardGridSkeleton count={6} />
-          </Box>
-        </Box>
-      </Box>
+      <div style={{ padding: '8px 24px 24px' }}>
+        <div style={{ height: '16px', width: '220px', marginBottom: '16px', borderRadius: '8px', background: 'var(--surface-container-high)' }} />
+        <CardGridSkeleton count={6} />
+      </div>
     )
   }
 
@@ -129,185 +122,215 @@ export default function LibraryPage() {
     )
   }
 
-  // 窄屏（Android 竖屏等）：分类树隐藏，改用横向滚动分类条
+  // 窄屏：横向滚动分类条（M3 筛选芯片）
   const categoryChips = (
-    <Flex gap={2} overflowX="auto" pb={2} mb={2} sx={{ scrollbarWidth: 'none' }}>
+    <div style={{ display: 'flex', gap: '8px', overflowX: 'auto', paddingBottom: '8px', marginBottom: '8px', scrollbarWidth: 'none' }}>
       {tree.map((node) => (
-        <Flex
+        <M3Chip
           key={node.name}
-          as="button"
-          flexShrink={0}
-          align="center"
-          gap={1.5}
-          px={3}
-          py={1.5}
-          rounded="full"
-          fontSize="xs"
-          borderWidth="1px"
-          // v2.6.0 全局液态玻璃：选中态 = 半透液色玻璃 + 内缘高光（不再实心色块）
-          borderColor={category === node.name ? 'transparent' : 'pborder'}
-          bg={category === node.name ? 'var(--pbox-nav-active)' : 'pinput'}
-          color={category === node.name ? 'ptext' : 'ptextmuted'}
-          boxShadow={
-            category === node.name
-              ? 'inset 0 1px 0 rgba(255,255,255,0.20), inset 0 0 0 1px var(--pbox-nav-active-ring)'
-              : 'none'
-          }
+          selected={category === node.name}
+          count={node.count}
           onClick={() => setCategory(node.name)}
+          title={node.name}
         >
-          <Text noOfLines={1}>{node.name}</Text>
-          <Text as="span" fontSize="2xs" opacity={0.7}>
-            {node.count}
-          </Text>
-        </Flex>
+          {node.name}
+        </M3Chip>
       ))}
-    </Flex>
+    </div>
   )
 
   return (
-    <Flex h="full" minH={0}>
-      {/* 左侧分类树（桌面/宽屏） */}
-      <Box
-        w="180px"
-        flexShrink={0}
-        borderRightWidth="1px"
-        borderColor="pborder"
-        p={3}
-        overflowY="auto"
-        className="pbox-glass"
-        display={{ base: 'none', md: 'block' }}
+    <div style={{ display: 'flex', height: '100%', minHeight: 0 }}>
+      {/* 左侧分类列表（桌面/宽屏） */}
+      <aside
+        className="pbox-lib-side"
+        style={{
+          width: '200px',
+          flexShrink: 0,
+          background: 'var(--surface-container-low)',
+          borderRight: '1px solid var(--outline-variant)',
+          padding: '12px',
+          overflowY: 'auto'
+        }}
       >
-        <Flex
-          as="button"
-          w="full"
-          align="center"
-          justify="space-between"
-          px={2}
-          py={1}
-          rounded="md"
-          color="ptextmuted"
+        <button
+          type="button"
           onClick={() => setCollapsed((c) => !c)}
-          _hover={{ bg: 'hoverbg' }}
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            width: '100%',
+            padding: '8px 10px',
+            borderRadius: 'var(--shape-sm)',
+            background: 'transparent',
+            border: 'none',
+            color: 'var(--on-surface-variant)',
+            cursor: 'pointer',
+            marginBottom: '4px'
+          }}
         >
-          <Text fontSize="sm" fontWeight="bold">
-            分类
-          </Text>
-          <Icon as={collapsed ? FiChevronDown : FiChevronUp} />
-        </Flex>
+          <span style={{ fontSize: '13px', fontWeight: 700 }}>分类</span>
+          {collapsed ? <FiChevronDown size={16} /> : <FiChevronUp size={16} />}
+        </button>
         {!collapsed && (
-          <VStack align="stretch" spacing={1} mt={2}>
-            {tree.map((node) => (
-              <Flex
-                key={node.name}
-                as="button"
-                align="center"
-                justify="space-between"
-                px={3}
-                py={2}
-                rounded="md"
-                fontSize="sm"
-                bg={category === node.name ? 'var(--pbox-nav-active)' : 'transparent'}
-                color={category === node.name ? 'ptext' : 'ptextmuted'}
-                _hover={{
-                  bg: category === node.name ? 'var(--pbox-accent-soft)' : 'hoverbg',
-                  color: 'ptext'
-                }}
-                onClick={() => setCategory(node.name)}
-              >
-                <Text noOfLines={1}>{node.name}</Text>
-                <Badge colorScheme={category === node.name ? 'whiteAlpha' : 'gray'} borderRadius="full" px={2}>
-                  {node.count}
-                </Badge>
-              </Flex>
-            ))}
-          </VStack>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+            {tree.map((node) => {
+              const active = category === node.name
+              return (
+                <button
+                  key={node.name}
+                  type="button"
+                  aria-current={active ? 'true' : undefined}
+                  onClick={() => setCategory(node.name)}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '8px',
+                    padding: '8px 12px',
+                    borderRadius: '999px',
+                    border: 'none',
+                    cursor: 'pointer',
+                    fontSize: '13px',
+                    fontWeight: active ? 600 : 400,
+                    background: active ? 'var(--secondary-container)' : 'transparent',
+                    color: active ? 'var(--on-secondary-container)' : 'var(--on-surface-variant)',
+                    textAlign: 'left'
+                  }}
+                >
+                  <span style={{ whiteSpace: 'normal', wordBreak: 'break-word' }}>{node.name}</span>
+                  <span
+                    style={{
+                      flexShrink: 0,
+                      padding: '0 8px',
+                      height: '20px',
+                      lineHeight: '20px',
+                      borderRadius: '999px',
+                      background: active ? 'var(--surface-container)' : 'var(--surface-container-highest)',
+                      color: active ? 'var(--on-secondary-container)' : 'var(--on-surface-variant)',
+                      fontSize: '11px',
+                      fontWeight: 600
+                    }}
+                  >
+                    {node.count}
+                  </span>
+                </button>
+              )
+            })}
+          </div>
         )}
-      </Box>
+      </aside>
 
-      {/* 右侧：液态玻璃下拉刷新 + 搜索/排序 + 资源网格 */}
-      <Box flex="1" minW={0} h="full">
+      {/* 右侧：下拉刷新 + 搜索/排序 + 资源网格 */}
+      <div style={{ flex: 1, minWidth: 0, height: '100%' }}>
         <GlassPullRefresh onRefresh={() => refreshData(true)}>
-          <Box p={4} minH="100%">
-            {/* 窄屏分类条 */}
-            <Box display={{ base: 'block', md: 'none' }}>{categoryChips}</Box>
-
-            <Flex gap={2} mb={4} align="center" flexWrap="wrap">
-              <InputGroup size="sm" maxW="380px" flex={{ base: '1', md: 'initial' }} minW="180px">
-                <InputLeftElement pointerEvents="none">
-                  <FiSearch color="var(--pbox-accent)" />
-                </InputLeftElement>
-                <Input
-                  placeholder="搜索名称或简介…"
-                  bg="pinput"
-                  borderColor="pborder"
-                  color="ptext"
-                  _placeholder={{ color: 'ptextmuted' }}
-                  value={keyword}
-                  onChange={(e) => setKeyword(e.target.value)}
-                />
-              </InputGroup>
-
-                {/* 排序（v2.0.0：时间新旧 / 字母 AZ）
-                    v2.1.0：菜单加实底 + 背景模糊——玻璃主题下原先 8% 透明白会透出下层文字 */}
-                <Menu>
-                  <MenuButton
-                    as={Button}
-                    size="sm"
-                    variant="outline"
-                    leftIcon={<FiFilter />}
-                    rightIcon={<FiChevronDown />}
-                    borderColor="pborder"
-                    color="ptext"
-                    _hover={{ bg: 'hoverbg' }}
-                    flexShrink={0}
-                    ml={{ base: 0, md: 'auto' }}
-                  >
-                    {sortLabel}
-                  </MenuButton>
-                  <MenuList
-                    className="pbox-glass"
-                    bg="panelstrong"
-                    borderColor="pborder"
-                    boxShadow="0 12px 40px rgba(2,6,18,0.45)"
-                  >
-                    {SORT_MODES.map((m) => (
-                      <MenuItem
-                        key={m.value}
-                        bg="transparent"
-                        color={sort === m.value ? 'var(--pbox-accent)' : 'ptext'}
-                        _hover={{ bg: 'hoverbg' }}
-                        icon={sort === m.value ? <FiCheck /> : <Box w="14px" />}
-                        onClick={() => setSort(m.value)}
-                        fontSize="sm"
-                      >
-                        {m.label}
-                      </MenuItem>
-                    ))}
-                  </MenuList>
-                </Menu>
-
-                {/* v2.3.2：可见刷新按钮（桌面端指针不便下拉时的一键强刷） */}
-                <Button
-                  size="sm"
-                  variant="outline"
-                  leftIcon={<FiRefreshCw />}
-                  borderColor="pborder"
-                  color="ptext"
-                  _hover={{ bg: 'hoverbg' }}
-                  flexShrink={0}
-                  isLoading={refreshing}
+          <div style={{ padding: '4px 24px 24px', minHeight: '100%' }}>
+            <M3TopBar
+              title="资源库"
+              subtitle={`共 ${resources.length} 个资源`}
+              mb={12}
+              actions={
+                <M3Button
+                  size="s"
+                  variant="tonal"
+                  leading={<FiRefreshCw size={15} />}
+                  disabled={refreshing}
                   onClick={() => void onRefresh()}
                 >
-                  刷新
-                </Button>
-            </Flex>
+                  {refreshing ? '刷新中…' : '刷新'}
+                </M3Button>
+              }
+            />
+
+            {/* 窄屏分类条 */}
+            <div className="pbox-lib-chips">{categoryChips}</div>
+
+            {/* 搜索 + 排序 */}
+            <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap', marginBottom: '16px' }}>
+              <M3SearchBar
+                value={keyword}
+                onChange={setKeyword}
+                placeholder="搜索名称或简介…"
+                ariaLabel="搜索资源"
+                style={{ flex: '1 1 220px', minWidth: '180px', maxWidth: '420px', height: '48px' }}
+              />
+              <div style={{ position: 'relative', marginLeft: 'auto' }}>
+                <M3Button
+                  size="s"
+                  variant="outlined"
+                  ariaLabel="排序方式"
+                  leading={<FiFilter size={15} />}
+                  trailing={<FiChevronDown size={15} />}
+                  onClick={() => setSortOpen((o) => !o)}
+                >
+                  {sortLabel}
+                </M3Button>
+                {sortOpen && (
+                  <>
+                    <div
+                      style={{ position: 'fixed', inset: 0, zIndex: 29 }}
+                      onClick={() => setSortOpen(false)}
+                      aria-hidden
+                    />
+                    <div
+                      role="menu"
+                      style={{
+                        position: 'absolute',
+                        right: 0,
+                        top: 'calc(100% + 6px)',
+                        zIndex: 30,
+                        minWidth: '190px',
+                        padding: '6px',
+                        borderRadius: 'var(--shape-md)',
+                        background: 'var(--surface-container-high)',
+                        boxShadow: 'var(--elev-2)',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: '2px'
+                      }}
+                    >
+                      {SORT_MODES.map((m) => (
+                        <button
+                          key={m.value}
+                          type="button"
+                          role="menuitemradio"
+                          aria-checked={sort === m.value}
+                          onClick={() => {
+                            setSort(m.value)
+                            setSortOpen(false)
+                          }}
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            gap: '8px',
+                            padding: '8px 12px',
+                            borderRadius: 'var(--shape-sm)',
+                            border: 'none',
+                            cursor: 'pointer',
+                            background: sort === m.value ? 'var(--secondary-container)' : 'transparent',
+                            color: sort === m.value ? 'var(--on-secondary-container)' : 'var(--on-surface)',
+                            fontSize: '13px',
+                            textAlign: 'left'
+                          }}
+                        >
+                          <span>{m.label}</span>
+                          {sort === m.value && <FiCheck size={14} />}
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                )}
+              </div>
+            </div>
 
             {filtered.length > 0 ? (
-              <SimpleGrid columns={{ base: 1, sm: 2, lg: 3 }} spacing={4}>
+              <div style={GRID}>
                 {filtered.map((r) => (
                   <ResourceCard key={String(r.id)} resource={r} onOpen={openDetail} />
                 ))}
-              </SimpleGrid>
+              </div>
             ) : (
               <EmptyState
                 icon={<FiSearch />}
@@ -315,12 +338,11 @@ export default function LibraryPage() {
                 description="换个关键词或切换分类试试"
               />
             )}
-          </Box>
+          </div>
         </GlassPullRefresh>
-      </Box>
+      </div>
 
-      {/* 居中液态玻璃详情弹窗（v2.0.0：分享项列表 + 完整介绍） */}
-      <ResourceDetailModal resource={selected} isOpen={isOpen} onClose={onClose} />
-    </Flex>
+      <ResourceDetailModal resource={selected} isOpen={detailOpen} onClose={() => setDetailOpen(false)} />
+    </div>
   )
 }

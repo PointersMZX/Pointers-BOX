@@ -1,11 +1,16 @@
-import { Badge, Box, HStack, Icon, Text } from '@chakra-ui/react'
+// 资源卡片（v2.8.0 M3E 重写）：
+// elevated 卡片（surfaceContainerLow + 16 圆角 + 海拔 1）；标题（title-md）+
+// 分享项数芯片 + 收藏星标；简介（body-md 次要色）；底部发布日期 + tonal「详情」按钮。
+// data-no-ptr：卡片区域不作为下拉刷新手势起点（只在列表空白处下拉刷新）。
 import { useState } from 'react'
 import { FiEye, FiStar } from 'react-icons/fi'
 import type { Resource } from '../../../shared/types'
 import { getResourceShares } from '../../../shared/validate'
 import { useFavoritesStore } from '../store/favoritesStore'
 import ResourceDetailModal from './ResourceDetailModal'
-import GlassButton from './GlassButton'
+import M3Card from './m3/M3Card'
+import M3Button from './m3/M3Button'
+import M3IconButton from './m3/M3IconButton'
 
 interface Props {
   resource: Resource
@@ -15,12 +20,6 @@ interface Props {
   minH?: string
 }
 
-/**
- * 资源卡片（v2.1.0 克制版）：
- * 名称、简介、日期、分享项数量 + 「详情」按钮（不再直接领取）。
- * v2.1.0：去掉拖拽形变（与下拉刷新抢指针、误触详情页的元凶）与悬浮流光。
- * data-no-ptr：卡片区域不作为下拉刷新手势起点（只在列表空白处下拉刷新）。
- */
 export default function ResourceCard({ resource, onOpen, minH = '170px' }: Props) {
   const [localOpen, setLocalOpen] = useState(false)
   const fav = useFavoritesStore((st) => st.ids.has(String(resource.id)))
@@ -33,81 +32,100 @@ export default function ResourceCard({ resource, onOpen, minH = '170px' }: Props
 
   return (
     <>
-      <Box
-        data-no-ptr
-        cursor="pointer"
+      <M3Card
+        dataNoPtr
         onClick={openDetail}
-        role="button"
-        tabIndex={0}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault()
-            openDetail()
-          }
-        }}
-        aria-label={`查看资源详情：${resource.name}`}
+        ariaLabel={`查看资源详情：${resource.name}`}
+        padding="16px"
+        minH={minH}
+        style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}
       >
-        <Box
-          p={4}
-          display="flex"
-          flexDirection="column"
-          gap={2}
-          minH={minH}
-          className="pbox-glass pbox-morph"
-          transition="border-color .2s ease"
-          _hover={{ borderColor: 'brand.400' }}
-        >
-          <HStack justify="space-between" align="flex-start">
-            <Text fontWeight="bold" noOfLines={1} title={resource.name} color="ptext" flex="1">
-              {resource.name}
-            </Text>
-            <HStack spacing={1} flexShrink={0}>
-              <Badge
-                borderRadius="full"
-                fontSize="2xs"
-                px={2}
-                colorScheme="gray"
-                variant="subtle"
-              >
-                {getResourceShares(resource).length} 项
-              </Badge>
-              {/* 收藏星标（v2.0.0）：本地 config.favorites */}
-              <Box
-                as="button"
-                aria-label={fav ? '取消收藏' : '收藏'}
-                title={fav ? '取消收藏' : '收藏'}
-                p={1}
-                borderRadius="md"
-                color={fav ? 'var(--pbox-accent)' : 'ptextmuted'}
-                _hover={{ bg: 'hoverbg' }}
-                onClick={(e: { stopPropagation: () => void }) => {
-                  e.stopPropagation()
-                  void toggleFav(resource.id)
-                }}
-              >
-                <Icon as={FiStar} boxSize={3.5} fill={fav ? 'var(--pbox-accent)' : 'none'} />
-              </Box>
-            </HStack>
-          </HStack>
-          <Text fontSize="sm" color="ptextmuted" noOfLines={3} flex="1">
-            {resource.introduction || '暂无简介'}
-          </Text>
-          <HStack justify="space-between">
-            <Text fontSize="xs" color="ptextmuted">
-              {resource.release_date ?? ''}
-            </Text>
-            <GlassButton
-              size="sm"
-              variant="ghost"
-              ariaLabel={`查看详情：${resource.name}`}
-              onClick={openDetail}
+        {/* 标题行：名称 + 分享项数芯片 + 收藏星标 */}
+        <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '8px' }}>
+          <span
+            title={resource.name}
+            style={{
+              fontSize: '16px',
+              lineHeight: '24px',
+              fontWeight: 600,
+              color: 'var(--on-surface)',
+              whiteSpace: 'normal',
+              wordBreak: 'break-word',
+              flex: 1,
+              minWidth: 0
+            }}
+          >
+            {resource.name}
+          </span>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '2px', flexShrink: 0 }}>
+            <span
+              style={{
+                padding: '0 8px',
+                height: '24px',
+                lineHeight: '24px',
+                borderRadius: '999px',
+                background: 'var(--secondary-container)',
+                color: 'var(--on-secondary-container)',
+                fontSize: '11px',
+                fontWeight: 600,
+                whiteSpace: 'nowrap'
+              }}
             >
-              <FiEye />
-              详情
-            </GlassButton>
-          </HStack>
-        </Box>
-      </Box>
+              {getResourceShares(resource).length} 项
+            </span>
+            <M3IconButton
+              size="xs"
+              variant="standard"
+              ariaLabel={fav ? '取消收藏' : '收藏'}
+              title={fav ? '取消收藏' : '收藏'}
+              onClick={(e) => {
+                e?.stopPropagation()
+                void toggleFav(resource.id)
+              }}
+              icon={
+                <FiStar
+                  size={16}
+                  fill={fav ? 'var(--primary)' : 'none'}
+                  color={fav ? 'var(--primary)' : 'var(--on-surface-variant)'}
+                />
+              }
+            />
+          </span>
+        </div>
+
+        {/* 简介 */}
+        <span
+          style={{
+            fontSize: '13px',
+            lineHeight: '20px',
+            color: 'var(--on-surface-variant)',
+            flex: 1,
+            whiteSpace: 'normal',
+            wordBreak: 'break-word'
+          }}
+        >
+          {resource.introduction || '暂无简介'}
+        </span>
+
+        {/* 底部：发布日期 + 详情按钮 */}
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+          <span style={{ fontSize: '11px', lineHeight: '16px', color: 'var(--on-surface-variant)' }}>
+            {resource.release_date ?? ''}
+          </span>
+          <M3Button
+            size="xs"
+            variant="tonal"
+            ariaLabel={`查看详情：${resource.name}`}
+            onClick={(e) => {
+              e?.stopPropagation()
+              openDetail()
+            }}
+            leading={<FiEye size={14} />}
+          >
+            详情
+          </M3Button>
+        </div>
+      </M3Card>
 
       {/* 未提供 onOpen 时卡片自持详情弹窗 */}
       {!onOpen && (

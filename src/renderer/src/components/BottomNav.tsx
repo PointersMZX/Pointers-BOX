@@ -1,4 +1,7 @@
-import { Box, Flex, Text } from '@chakra-ui/react'
+// M3E 导航栏（v2.8.0，手机端底部导航；设计参考 m3e-canvas navigation bar）：
+// 悬浮胶囊底栏（左右 14px、底 10px、full 圆角、surfaceContainer + outlineVariant + elev-2）；
+// 跟手指示件 = secondaryContainer 胶囊（32×30，图标压在它上面），按住左右拖动松手吸附最近项并切页；
+// 点按走原生 click，拖完的合成 click 拦 400ms。touch-action: none 防止浏览器把底栏横滑接管成页面横滚。
 import { motion } from 'framer-motion'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { FiBookOpen, FiDownload, FiGlobe, FiHome, FiLink, FiSettings } from 'react-icons/fi'
@@ -20,12 +23,6 @@ const NAV_ITEMS: Record<Page, { label: string; icon: IconType }> = {
 const IND_W = 32
 const IND_H = 30
 
-/**
- * 手机端底部导航（v2.0.0；v2.7.0 按甘露影视的 M3E 导航栏重做）：
- * - 悬浮胶囊底栏（左右留边、圆角 full、surfaceC + outlineVariant + elev-2），不是通栏横条
- * - 跟手指示件：按住左右拖动，松手吸附最近项并切页；点按仍是原生 click
- * - touch-action: none 防止浏览器把底栏横滑接管成页面横滚（否则「能划但卡住」）
- */
 export default function BottomNav() {
   const page = useUiStore((s) => s.page)
   const platform = useUiStore((s) => s.platform)
@@ -67,7 +64,6 @@ export default function BottomNav() {
   useEffect(() => {
     const onMove = (e: PointerEvent): void => {
       if (!dragging) return
-      // 鼠标松开后仍可能收到 move（buttons=0）；触屏 pointermove 的 buttons 不可靠，不据此拦截
       if (e.pointerType === 'mouse' && e.buttons === 0) return
       const dx = e.clientX - drag.current.startX
       if (Math.abs(dx) > 8) drag.current.moved = true
@@ -80,7 +76,6 @@ export default function BottomNav() {
       if (!dragging) return
       setDragging(false)
       if (!drag.current.moved) return
-      // 拖拽松手后浏览器还会在按下处的按钮上派发合成 click，必须拦掉
       suppressClick.current = true
       window.setTimeout(() => {
         suppressClick.current = false
@@ -118,87 +113,61 @@ export default function BottomNav() {
   }
 
   return (
-    <Box
-      as="nav"
+    <nav
       id="pbox-bottomnav"
-      ref={navRef as React.Ref<HTMLDivElement>}
-      position="fixed"
-      bottom="10px"
-      left="14px"
-      right="14px"
-      zIndex={1200}
-      borderRadius="full"
-      bg="var(--surface-c)"
-      borderWidth="1px"
-      borderColor="var(--outline-variant)"
-      boxShadow="var(--elev-2)"
-      pb="env(safe-area-inset-bottom)"
-      style={{ touchAction: 'none' }}
+      ref={navRef as React.Ref<HTMLElement>}
+      className="m3-navbar"
       role="navigation"
       aria-label="底部导航"
+      style={{ paddingBottom: 'env(safe-area-inset-bottom)', touchAction: 'none' }}
       onPointerDown={onPointerDown}
     >
       {/* 跟手指示件（M3E：secondaryContainer 胶囊，图标压在它上面） */}
       <motion.div
         aria-hidden
-        style={{
-          position: 'absolute',
-          top: 6,
-          left: 0,
-          width: IND_W,
-          height: IND_H,
-          borderRadius: 999,
-          background: 'var(--secondary-container)',
-          pointerEvents: 'none',
-          zIndex: 0
-        }}
+        className="m3-navbar-ind"
         animate={{ x: dragging ? dragX : indX }}
         transition={dragging ? { duration: 0 } : { type: 'spring', stiffness: 520, damping: 36 }}
       />
-      <Flex justify="space-around" align="stretch" maxW="640px" mx="auto" pt="6px" pb="6px">
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'stretch',
+          justifyContent: 'space-around',
+          maxWidth: '640px',
+          margin: '0 auto',
+          padding: '6px 4px'
+        }}
+      >
         {pages.map((p) => {
           const item = NAV_ITEMS[p]
           const active = page === p
           return (
-            <Flex
+            <button
               key={p}
-              as="button"
+              type="button"
               ref={(el: HTMLElement | null) => {
                 itemRefs.current[p] = el
               }}
-              flex="1"
-              direction="column"
-              align="center"
-              gap="3px"
-              py="6px"
-              px="4px"
-              minH="44px"
-              position="relative"
-              zIndex={1}
-              bg="transparent"
-              border="none"
-              color={active ? 'var(--on-secondary-container)' : 'var(--nav-idle)'}
-              transition="color .25s var(--ease-spring)"
+              className="m3-navbar-item"
+              aria-current={active ? 'page' : undefined}
               onClick={() => {
                 if (suppressClick.current) return
                 setPage(p)
               }}
-              _active={{ color: 'var(--on-secondary-container)' }}
-              aria-current={active ? 'page' : undefined}
             >
               <motion.span
+                className="m3-navbar-icon"
                 whileTap={{ scale: 0.85 }}
                 transition={{ type: 'spring', stiffness: 600, damping: 26 }}
               >
-                <Box as={item.icon} size={20} />
+                <item.icon size={20} strokeWidth={active ? 2.3 : 1.8} />
               </motion.span>
-              <Text fontSize="10px" fontWeight={active ? 'semibold' : 'normal'} lineHeight="1.2">
-                {item.label}
-              </Text>
-            </Flex>
+              <span>{item.label}</span>
+            </button>
           )
         })}
-      </Flex>
-    </Box>
+      </div>
+    </nav>
   )
 }

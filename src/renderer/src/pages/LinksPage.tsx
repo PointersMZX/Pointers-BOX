@@ -1,42 +1,24 @@
+// 链接管理（v2.8.0 M3E 重写）：M3 顶栏（导入/导出/新建）+ 链接列表卡（M3 卡 + 图标按钮）
+// + M3 对话框表单 + M3 确认对话框。用户自建分享链接，仅存本地。
+import { useToast } from '@chakra-ui/react'
+import { useEffect, useState } from 'react'
 import {
-  AlertDialog,
-  AlertDialogBody,
-  AlertDialogContent,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogOverlay,
-  Box,
-  Button,
-  Flex,
-  HStack,
-  Heading,
-  IconButton,
-  Input,
-  Modal,
-  ModalBody,
-  ModalContent,
-  ModalFooter,
-  ModalHeader,
-  ModalOverlay,
-  Text,
-  Textarea,
-  VStack,
-  useDisclosure,
-  useToast
-} from '@chakra-ui/react'
-import { useEffect, useRef, useState } from 'react'
-import {
+  FiDownload,
   FiEdit2,
   FiExternalLink,
   FiPlus,
   FiSave,
   FiTrash2,
-  FiUploadCloud,
-  FiDownload
+  FiUploadCloud
 } from 'react-icons/fi'
 import type { UserLink } from '../../../shared/types'
 import EmptyState from '../components/EmptyState'
-import GlassButton from '../components/GlassButton'
+import M3Button from '../components/m3/M3Button'
+import M3Card from '../components/m3/M3Card'
+import M3Dialog from '../components/m3/M3Dialog'
+import M3IconButton from '../components/m3/M3IconButton'
+import M3TextField from '../components/m3/M3TextField'
+import M3TopBar from '../components/m3/M3TopBar'
 import { useLinksStore } from '../store/linksStore'
 import { useUiStore } from '../store/uiStore'
 
@@ -48,7 +30,6 @@ interface LinkForm {
 
 const EMPTY_FORM: LinkForm = { name: '', url: '', remark: '' }
 
-// 链接管理（v2.2.0）：用户自建分享链接，仅存本地
 export default function LinksPage() {
   const platform = useUiStore((s) => s.platform)
   const links = useLinksStore((s) => s.links)
@@ -62,7 +43,6 @@ export default function LinksPage() {
   const [form, setForm] = useState<LinkForm>(EMPTY_FORM)
   const [editingId, setEditingId] = useState<string | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<UserLink | null>(null)
-  const cancelRef = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
     void load()
@@ -155,48 +135,29 @@ export default function LinksPage() {
   }
 
   return (
-    <Box p={6}>
-      <Flex align="center" justify="space-between" mb={4} wrap="wrap" gap={3}>
-        <Heading color="ptext" size="md">
-          我的链接
-        </Heading>
-        <HStack spacing={2}>
-          {platform === 'desktop' && (
-            <>
-              <Button
-                size="sm"
-                variant="outline"
-                leftIcon={<FiUploadCloud />}
-                borderColor="pborder"
-                color="ptext"
-                _hover={{ bg: 'hoverbg' }}
-                onClick={() => void onImport()}
-              >
-                导入
-              </Button>
-              <Button
-                size="sm"
-                variant="outline"
-                leftIcon={<FiDownload />}
-                borderColor="pborder"
-                color="ptext"
-                _hover={{ bg: 'hoverbg' }}
-                onClick={() => void onExport()}
-              >
-                导出
-              </Button>
-            </>
-          )}
-          <GlassButton size="sm" onClick={() => openForm()}>
-            <FiPlus />
-            新建链接
-          </GlassButton>
-        </HStack>
-      </Flex>
-      <Text fontSize="xs" color="ptextmuted" mb={4}>
-        管理从其他渠道（分享站、网盘等）获得的资源链接，仅保存在本机
-        {platform === 'android' ? '；导入/导出暂不支持移动端' : ''}
-      </Text>
+    <div style={{ padding: '4px 24px 24px' }}>
+      <M3TopBar
+        title="我的链接"
+        subtitle={`管理从其他渠道（分享站、网盘等）获得的资源链接，仅保存在本机${platform === 'android' ? '；导入/导出暂不支持移动端' : ''}`}
+        mb={16}
+        actions={
+          <>
+            {platform === 'desktop' && (
+              <>
+                <M3Button size="s" variant="outlined" leading={<FiUploadCloud size={15} />} onClick={() => void onImport()}>
+                  导入
+                </M3Button>
+                <M3Button size="s" variant="outlined" leading={<FiDownload size={15} />} onClick={() => void onExport()}>
+                  导出
+                </M3Button>
+              </>
+            )}
+            <M3Button size="s" variant="filled" leading={<FiPlus size={16} />} onClick={() => openForm()}>
+              新建链接
+            </M3Button>
+          </>
+        }
+      />
 
       {links.length === 0 ? (
         <EmptyState
@@ -205,173 +166,154 @@ export default function LinksPage() {
           description="点击右上角「新建链接」保存你从其他渠道获得的资源链接"
         />
       ) : (
-        <VStack align="stretch" spacing={3}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
           {links.map((link) => (
-            <Box
-              key={link.id}
-              p={4}
-              display="flex"
-              flexDirection="column"
-              gap={2}
-              className="pbox-glass"
-            >
-              <Flex align="flex-start" justify="space-between" gap={3}>
-                <Box minW={0} flex="1">
-                  <Text fontWeight="bold" color="ptext" noOfLines={1} title={link.name}>
+            <M3Card key={link.id} padding="16px">
+              <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '12px' }}>
+                <div style={{ minWidth: 0, flex: 1 }}>
+                  <div
+                    style={{
+                      fontSize: '15px',
+                      fontWeight: 600,
+                      color: 'var(--on-surface)',
+                      whiteSpace: 'normal',
+                      wordBreak: 'break-word'
+                    }}
+                    title={link.name}
+                  >
                     {link.name}
-                  </Text>
-                  <Text
-                    fontSize="xs"
-                    color="ptextmuted"
-                    noOfLines={1}
+                  </div>
+                  <button
+                    type="button"
                     title={link.url}
-                    mt={1}
-                    cursor="pointer"
-                    _hover={{ color: 'var(--pbox-accent)' }}
                     onClick={() => openLink(link.url)}
+                    style={{
+                      display: 'block',
+                      width: '100%',
+                      textAlign: 'left',
+                      marginTop: '4px',
+                      padding: 0,
+                      background: 'transparent',
+                      border: 'none',
+                      cursor: 'pointer',
+                      fontSize: '12px',
+                      lineHeight: '18px',
+                      color: 'var(--on-surface-variant)',
+                      whiteSpace: 'normal',
+                      wordBreak: 'break-all'
+                    }}
                   >
                     {link.url}
-                  </Text>
+                  </button>
                   {link.remark !== '' && (
-                    <Text fontSize="xs" color="ptextmuted" mt={1} noOfLines={2}>
+                    <div
+                      style={{
+                        fontSize: '12px',
+                        lineHeight: '18px',
+                        color: 'var(--on-surface-variant)',
+                        marginTop: '4px',
+                        whiteSpace: 'pre-wrap',
+                        wordBreak: 'break-word'
+                      }}
+                    >
                       {link.remark}
-                    </Text>
+                    </div>
                   )}
-                </Box>
-                <HStack spacing={1} flexShrink={0}>
-                  <IconButton
-                    aria-label={`打开链接：${link.name}`}
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '2px', flexShrink: 0 }}>
+                  <M3IconButton
+                    ariaLabel={`打开链接：${link.name}`}
                     title="打开链接"
-                    icon={<FiExternalLink />}
-                    size="sm"
-                    variant="ghost"
-                    color="ptextmuted"
+                    icon={<FiExternalLink size={17} />}
+                    size="s"
                     onClick={() => openLink(link.url)}
                   />
-                  <IconButton
-                    aria-label={`编辑链接：${link.name}`}
+                  <M3IconButton
+                    ariaLabel={`编辑链接：${link.name}`}
                     title="编辑"
-                    icon={<FiEdit2 />}
-                    size="sm"
-                    variant="ghost"
-                    color="ptextmuted"
+                    icon={<FiEdit2 size={17} />}
+                    size="s"
                     onClick={() => openForm(link)}
                   />
-                  <IconButton
-                    aria-label={`删除链接：${link.name}`}
+                  <M3IconButton
+                    ariaLabel={`删除链接：${link.name}`}
                     title="删除"
-                    icon={<FiTrash2 />}
-                    size="sm"
-                    variant="ghost"
-                    color="ptextmuted"
+                    icon={<FiTrash2 size={17} />}
+                    size="s"
                     onClick={() => setDeleteTarget(link)}
                   />
-                </HStack>
-              </Flex>
-            </Box>
+                </div>
+              </div>
+            </M3Card>
           ))}
-        </VStack>
+        </div>
       )}
 
       {/* 新建/编辑弹窗 */}
-      <Modal
-        isOpen={formOpen}
+      <M3Dialog
+        open={formOpen}
         onClose={() => setFormOpen(false)}
-        size="md"
-        isCentered
-        closeOnEsc={!formOpen}
-      >
-        <ModalOverlay className="pbox-modal-overlay" />
-        <ModalContent className="pbox-modal-panel" mx={4}>
-          <ModalHeader color="ptext" fontSize="md">
-            {editingId ? '编辑链接' : '新建链接'}
-          </ModalHeader>
-          <ModalBody>
-            <VStack align="stretch" spacing={3}>
-              <Box>
-                <Text fontSize="xs" color="ptextmuted" mb={1}>
-                  名称（必填）
-                </Text>
-                <Input
-                  value={form.name}
-                  onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
-                  placeholder="例如：某某网盘下载"
-                  maxLength={100}
-                  bg="pinput"
-                  borderColor="pborder"
-                  color="ptext"
-                />
-              </Box>
-              <Box>
-                <Text fontSize="xs" color="ptextmuted" mb={1}>
-                  链接（必填，http/https）
-                </Text>
-                <Input
-                  value={form.url}
-                  onChange={(e) => setForm((f) => ({ ...f, url: e.target.value }))}
-                  placeholder="https://…"
-                  maxLength={2048}
-                  bg="pinput"
-                  borderColor="pborder"
-                  color="ptext"
-                />
-              </Box>
-              <Box>
-                <Text fontSize="xs" color="ptextmuted" mb={1}>
-                  备注（可选）
-                </Text>
-                <Textarea
-                  value={form.remark}
-                  onChange={(e) => setForm((f) => ({ ...f, remark: e.target.value }))}
-                  placeholder="提取码、有效期、注意事项等"
-                  maxLength={500}
-                  rows={3}
-                  bg="pinput"
-                  borderColor="pborder"
-                  color="ptext"
-                  resize="none"
-                />
-              </Box>
-            </VStack>
-          </ModalBody>
-          <ModalFooter>
-            <Button variant="ghost" color="ptextmuted" mr={2} onClick={() => setFormOpen(false)}>
+        ariaLabel={editingId ? '编辑链接' : '新建链接'}
+        title={editingId ? '编辑链接' : '新建链接'}
+        maxW="480px"
+        actions={
+          <>
+            <M3Button size="s" variant="text" onClick={() => setFormOpen(false)}>
               取消
-            </Button>
-            <GlassButton size="sm" onClick={() => void saveForm()}>
-              <FiSave />
+            </M3Button>
+            <M3Button size="s" variant="filled" leading={<FiSave size={15} />} onClick={() => void saveForm()}>
               保存
-            </GlassButton>
-          </ModalFooter>
-        </ModalContent>
-      </Modal>
+            </M3Button>
+          </>
+        }
+      >
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+          <M3TextField
+            label="名称（必填）"
+            value={form.name}
+            onChange={(v) => setForm((f) => ({ ...f, name: v }))}
+            placeholder="例如：某某网盘下载"
+            maxLength={100}
+          />
+          <M3TextField
+            label="链接（必填，http/https）"
+            value={form.url}
+            onChange={(v) => setForm((f) => ({ ...f, url: v }))}
+            placeholder="https://…"
+            maxLength={2048}
+          />
+          <M3TextField
+            label="备注（可选）"
+            value={form.remark}
+            onChange={(v) => setForm((f) => ({ ...f, remark: v }))}
+            placeholder="提取码、有效期、注意事项等"
+            maxLength={500}
+          />
+        </div>
+      </M3Dialog>
 
       {/* 删除确认 */}
-      <AlertDialog
-        isOpen={deleteTarget !== null}
-        leastDestructiveRef={cancelRef}
+      <M3Dialog
+        open={deleteTarget !== null}
         onClose={() => setDeleteTarget(null)}
-        isCentered
+        ariaLabel="删除链接"
+        title="删除链接"
+        maxW="420px"
+        actions={
+          <>
+            <M3Button size="s" variant="text" onClick={() => setDeleteTarget(null)}>
+              取消
+            </M3Button>
+            <M3Button size="s" variant="danger" onClick={() => void confirmDelete()}>
+              删除
+            </M3Button>
+          </>
+        }
       >
-        <AlertDialogOverlay className="pbox-modal-overlay">
-          <AlertDialogContent className="pbox-modal-panel" mx={4}>
-            <AlertDialogHeader fontSize="md" color="ptext">
-              删除链接
-            </AlertDialogHeader>
-            <AlertDialogBody color="ptextmuted" fontSize="sm">
-              确定删除「{deleteTarget?.name}」？此操作不可恢复。
-            </AlertDialogBody>
-            <AlertDialogFooter>
-              <Button ref={cancelRef} variant="ghost" color="ptextmuted" onClick={() => setDeleteTarget(null)}>
-                取消
-              </Button>
-              <Button colorScheme="red" ml={2} onClick={() => void confirmDelete()}>
-                删除
-              </Button>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialogOverlay>
-      </AlertDialog>
-    </Box>
+        <p style={{ margin: 0, fontSize: '14px', lineHeight: '20px', color: 'var(--on-surface-variant)' }}>
+          确定删除「{deleteTarget?.name}」？此操作不可恢复。
+        </p>
+      </M3Dialog>
+    </div>
   )
 }

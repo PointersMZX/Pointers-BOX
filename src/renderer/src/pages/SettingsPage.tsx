@@ -1,37 +1,11 @@
-import {
-  Avatar,
-  Badge,
-  Box,
-  Button,
-  Flex,
-  Heading,
-  HStack,
-  Icon,
-  Input,
-  NumberInput,
-  NumberInputField,
-  Progress,
-  Select,
-  SimpleGrid,
-  Stack,
-  Text,
-  useToast,
-  VStack,
-  Switch
-} from '@chakra-ui/react'
-import {
-  FiArrowLeft,
-  FiCheck,
-  FiDownload,
-  FiFolder,
-  FiSave,
-  FiRefreshCw,
-  FiUploadCloud
-} from 'react-icons/fi'
-import { useEffect, useRef, useState } from 'react'
-import type { HomeLayout, LocalUser, UpdateCheckResult, UpdateType } from '../../../shared/types'
+// 设置（v2.8.0 M3E 重写）：M3 顶栏 + 用户卡（入口卡）→ 关于应用 / 版本日志 / 主题 /
+// 更新检查 / 账号管理 / 下载设置 / 主页布局 / 配置管理 / 浏览器设置 / 权限；
+// 版本日志内页 = 左侧版本号列表 + 右侧完整日志；设置子页（资料/权限/账号管理）独立路由。
+import { useToast } from '@chakra-ui/react'
+import { FiArrowLeft, FiCheck, FiDownload, FiFolder, FiRefreshCw, FiSave, FiUploadCloud } from 'react-icons/fi'
+import { useEffect, useState } from 'react'
+import type { HomeLayout, UpdateCheckResult, UpdateType } from '../../../shared/types'
 import { versionDistance } from '../../../shared/semver'
-import { generateLocalUserId } from '../../../shared/config'
 import {
   ACCENT_PRESETS,
   canCustomizeAccent,
@@ -41,7 +15,13 @@ import {
   THEME_KEYS
 } from '../../../shared/theme'
 import type { ThemeKey } from '../../../shared/theme'
-import GlassButton from '../components/GlassButton'
+import M3Button from '../components/m3/M3Button'
+import M3Card from '../components/m3/M3Card'
+import M3Chip from '../components/m3/M3Chip'
+import M3Progress from '../components/m3/M3Progress'
+import M3Switch from '../components/m3/M3Switch'
+import M3TextField from '../components/m3/M3TextField'
+import M3TopBar from '../components/m3/M3TopBar'
 import UserCard from '../components/account/UserCard'
 import ProfilePage from '../components/account/ProfilePage'
 import PermsPage from '../components/account/PermsPage'
@@ -55,50 +35,44 @@ import { useUiStore } from '../store/uiStore'
 import { backend, openClaim } from '../platform'
 import { UPDATE_CHANNEL_INFO } from '../../../shared/updateChannels'
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
+function Section({ title, children, right }: { title: string; children: React.ReactNode; right?: React.ReactNode }) {
   return (
-    <Box p={5} mb={4} className="pbox-glass">
-      <Heading size="sm" mb={3} color="ptext">
-        {title}
-      </Heading>
-      <VStack align="stretch" spacing={2}>
-        {children}
-      </VStack>
-    </Box>
+    <M3Card padding="18px 20px" style={{ marginBottom: '16px' }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', marginBottom: '12px' }}>
+        <span style={{ fontSize: '15px', lineHeight: '20px', fontWeight: 700, color: 'var(--on-surface)' }}>{title}</span>
+        {right}
+      </div>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>{children}</div>
+    </M3Card>
   )
 }
 
-
-/** 关于应用信息行（可点击跳转的展示行） */
-function Row({
-  label,
-  value,
-  onClick
-}: {
-  label: string
-  value?: string
-  onClick?: () => void
-}) {
+/** 信息行（标签 + 值，可点击） */
+function Row({ label, value, onClick }: { label: string; value?: string; onClick?: () => void }) {
   if (!value) return null
   return (
-    <Flex
-      gap={4}
-      fontSize="sm"
-      cursor={onClick ? 'pointer' : undefined}
-      title={onClick ? '点击打开群邀请页' : undefined}
+    <div
       onClick={onClick}
+      title={onClick ? '点击打开群邀请页' : undefined}
+      style={{
+        display: 'flex',
+        gap: '16px',
+        fontSize: '13px',
+        lineHeight: '20px',
+        cursor: onClick ? 'pointer' : undefined
+      }}
     >
-      <Text w="88px" flexShrink={0} color="ptextmuted">
-        {label}
-      </Text>
-      <Text
-        color="ptext"
-        wordBreak="break-all"
-        textDecoration={onClick ? 'underline dotted' : undefined}
+      <span style={{ width: '88px', flexShrink: 0, color: 'var(--on-surface-variant)' }}>{label}</span>
+      <span
+        style={{
+          color: 'var(--on-surface)',
+          wordBreak: 'break-all',
+          textDecoration: onClick ? 'underline dotted' : undefined
+        }}
       >
         {value}
-      </Text>
-    </Flex>
+      </span>
+    </div>
   )
 }
 
@@ -117,40 +91,42 @@ const THEME_BADGE: Record<ThemeKey, string> = {
 export function ThemePreview({ themeKey }: { themeKey: ThemeKey }) {
   const dark = themeKey === 'dark'
   return (
-    <Box
-      h="64px"
-      rounded="md"
-      mb={2}
-      bg={dark ? '#000000' : '#ffffff'}
-      borderWidth="1px"
-      borderColor={dark ? 'rgba(255,255,255,0.14)' : 'rgba(0,0,0,0.14)'}
-      position="relative"
-      overflow="hidden"
+    <div
+      style={{
+        height: '64px',
+        borderRadius: 'var(--shape-md)',
+        marginBottom: '8px',
+        background: dark ? '#000000' : '#ffffff',
+        border: `1px solid ${dark ? 'rgba(255,255,255,0.14)' : 'rgba(0,0,0,0.14)'}`,
+        position: 'relative',
+        overflow: 'hidden'
+      }}
     >
-      {/* M3 色调面卡示意：surface 分层 + 发丝边（无磨砂/无棱线） */}
-      <Box
-        position="absolute"
-        left="10%"
-        top="20%"
-        w="52%"
-        h="34%"
-        rounded="md"
-        bg={dark ? '#121212' : '#efefef'}
-        border="1px solid"
-        borderColor={dark ? 'rgba(255,255,255,0.14)' : 'rgba(0,0,0,0.14)'}
+      {/* M3 色调面卡示意：surface 容器阶梯 + 大圆角 */}
+      <div
+        style={{
+          position: 'absolute',
+          left: '10%',
+          top: '18%',
+          width: '46%',
+          height: '46%',
+          borderRadius: '10px',
+          background: dark ? '#1a1a1a' : '#eaeaea'
+        }}
       />
-      <Box
-        position="absolute"
-        left="30%"
-        top="62%"
-        w="60%"
-        h="24%"
-        rounded="md"
-        bg={dark ? '#1a1a1a' : '#e6e6e6'}
-        border="1px solid"
-        borderColor={dark ? 'rgba(255,255,255,0.10)' : 'rgba(0,0,0,0.10)'}
+      <div
+        style={{
+          position: 'absolute',
+          left: '28%',
+          top: '54%',
+          width: '60%',
+          height: '30%',
+          borderRadius: '14px',
+          background: dark ? '#242424' : '#e2e2e2',
+          boxShadow: dark ? '0 2px 8px rgba(0,0,0,0.5)' : '0 2px 8px rgba(0,0,0,0.12)'
+        }}
       />
-    </Box>
+    </div>
   )
 }
 
@@ -161,131 +137,142 @@ function ThemeSectionInner() {
   const canCustom = canCustomizeAccent(themeKey)
   const rgb = hexToRgb(accent) ?? hexToRgb(DEFAULT_ACCENT)!
 
-  const setChannel = (ch: 'r' | 'g' | 'b', v: number): void => {
-    if (!Number.isFinite(v)) return
-    const next = { ...rgb, [ch]: Math.min(255, Math.max(0, Math.round(v))) }
+  const setChannel = (ch: 'r' | 'g' | 'b', v: string): void => {
+    const n = Number(v)
+    if (!Number.isFinite(n)) return
+    const next = { ...rgb, [ch]: Math.min(255, Math.max(0, Math.round(n))) }
     setAppearance(themeKey, rgbToHex(next.r, next.g, next.b))
   }
 
   return (
     <>
-      <Text fontSize="xs" color="ptextmuted">
+      <span style={{ fontSize: '12px', lineHeight: '18px', color: 'var(--on-surface-variant)' }}>
         主题仅改变外观，不影响任何功能；纯黑/纯白基底 + 可自定义强调色（Material 3 Expressive）
-      </Text>
-      <SimpleGrid columns={{ base: 2, sm: 4 }} spacing={3}>
+      </span>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(130px, 1fr))', gap: '12px' }}>
         {THEME_KEYS.map((k) => {
           const active = themeKey === k
           return (
-            <Box
+            <button
               key={k}
-              as="button"
+              type="button"
+              aria-pressed={active}
               onClick={() => setAppearance(k)}
-              rounded="xl"
-              borderWidth="2px"
-              borderColor={active ? 'brand.500' : 'pborder'}
-              p={3}
-              textAlign="left"
-              className="pbox-morph"
-              position="relative"
-              _hover={{ borderColor: active ? 'brand.400' : 'ptextmuted' }}
+              style={{
+                borderRadius: 'var(--shape-lg)',
+                border: active ? '2px solid var(--primary)' : '1px solid var(--outline-variant)',
+                background: active ? 'var(--surface-container-high)' : 'transparent',
+                padding: '10px',
+                textAlign: 'left',
+                cursor: 'pointer',
+                position: 'relative',
+                transition: 'border-color .18s ease, background-color .18s ease'
+              }}
             >
               <ThemePreview themeKey={k} />
-              <Flex align="center" justify="space-between">
-                <Text fontSize="sm" fontWeight={active ? 'bold' : 'normal'} color="ptext">
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                <span style={{ fontSize: '13px', fontWeight: active ? 700 : 400, color: 'var(--on-surface)' }}>
                   {THEME_LABELS[k]}
-                </Text>
-                {active && (
-                  <Icon as={FiCheck} color="brand.400" />
-                )}
-              </Flex>
-              <Text position="absolute" right={3} top={3} fontSize="9px" color="ptextmuted">
+                </span>
+                {active && <FiCheck size={15} color="var(--primary)" />}
+              </div>
+              <span style={{ position: 'absolute', right: '10px', top: '10px', fontSize: '9px', color: 'var(--on-surface-variant)' }}>
                 {THEME_BADGE[k]}
-              </Text>
-            </Box>
+              </span>
+            </button>
           )
         })}
-      </SimpleGrid>
+      </div>
 
       {canCustom ? (
-        <Box pt={2} borderTopWidth="1px" borderTopColor="pborder">
-          <Text fontSize="sm" fontWeight="semibold" color="ptext" mb={2}>
-            主题颜色
-          </Text>
-          <HStack spacing={2} mb={3} wrap="wrap">
+        <div style={{ paddingTop: '10px', borderTop: '1px solid var(--outline-variant)' }}>
+          <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--on-surface)', marginBottom: '8px' }}>主题颜色</div>
+          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '12px' }}>
             {ACCENT_PRESETS.map((c) => (
-              <Box
+              <button
                 key={c}
-                as="button"
+                type="button"
                 aria-label={`选择颜色 ${c}`}
-                w="26px"
-                h="26px"
-                rounded="full"
-                bg={c}
-                borderWidth="2px"
-                borderColor={accent === c ? 'ptext' : 'transparent'}
-                className="pbox-morph"
+                aria-pressed={accent === c}
                 onClick={() => setAppearance(themeKey, c)}
+                style={{
+                  width: '28px',
+                  height: '28px',
+                  borderRadius: '999px',
+                  background: c,
+                  border: accent === c ? '2px solid var(--on-surface)' : '1px solid var(--outline-variant)',
+                  cursor: 'pointer'
+                }}
               />
             ))}
-          </HStack>
-          <HStack align="center" spacing={3} wrap="wrap">
-            <Box w="72px" h="32px" rounded="md" bg={accent} borderWidth="1px" borderColor="pborder" />
-            {(['r', 'g', 'b'] as const).map((ch) => (
-              <HStack key={ch} spacing={1}>
-                <Text fontSize="xs" color="ptextmuted" textTransform="uppercase">
-                  {ch}
-                </Text>
-                <NumberInput
-                  size="sm"
-                  min={0}
-                  max={255}
-                  w="72px"
-                  value={rgb[ch]}
-                  onChange={(_, v) => setChannel(ch, v)}
-                >
-                  <NumberInputField bg="pinput" borderColor="pborder" color="ptext" />
-                </NumberInput>
-              </HStack>
-            ))}
-            <Input
-              size="sm"
-              w="104px"
-              value={accent}
-              bg="pinput"
-              borderColor="pborder"
-              color="ptext"
-              spellCheck={false}
-              onChange={(e) => {
-                const v = e.target.value.trim()
-                if (/^#[0-9a-fA-F]{6}$/.test(v) || /^#[0-9a-fA-F]{3}$/.test(v)) {
-                  setAppearance(themeKey, v)
-                }
+          </div>
+          <div style={{ display: 'flex', alignItems: 'flex-end', gap: '10px', flexWrap: 'wrap' }}>
+            <div
+              style={{
+                width: '72px',
+                height: '44px',
+                borderRadius: 'var(--shape-md)',
+                background: accent,
+                border: '1px solid var(--outline-variant)',
+                flexShrink: 0
               }}
             />
-          </HStack>
-        </Box>
+            {(['r', 'g', 'b'] as const).map((ch) => (
+              <div key={ch} style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <span style={{ fontSize: '11px', color: 'var(--on-surface-variant)', textTransform: 'uppercase' }}>{ch}</span>
+                <M3TextField
+                  size="sm"
+                  value={String(rgb[ch])}
+                  onChange={(v) => setChannel(ch, v)}
+                  ariaLabel={`${ch} 通道`}
+                  style={{ width: '72px' }}
+                />
+              </div>
+            ))}
+            <M3TextField
+              size="sm"
+              value={accent}
+              onChange={(v) => {
+                const t = v.trim()
+                if (/^#[0-9a-fA-F]{6}$/.test(t) || /^#[0-9a-fA-F]{3}$/.test(t)) {
+                  setAppearance(themeKey, t)
+                }
+              }}
+              ariaLabel="十六进制强调色"
+              style={{ width: '112px' }}
+            />
+          </div>
+        </div>
       ) : (
-        <Text fontSize="xs" color="ptextmuted">
+        <span style={{ fontSize: '12px', color: 'var(--on-surface-variant)' }}>
           挑选预设色或用 RGB 自定义（用于主按钮/进度条/焦点环；导航选中态零色不消费）
-        </Text>
+        </span>
       )}
     </>
   )
 }
 
-// 社区 QQ 群邀请页（v2.4.0）：点「社区 QQ 群」行跳转群邀请页，桌面端跳内置浏览器 / Android 系统浏览器
 const QQ_GROUP_LINK = 'https://qm.qq.com/q/Y3C8nWKqME'
 
-// 设置（v2.2.0）：关于应用（置顶，简介默认收起）/ 主题（次之，默认收起点进才展开）/
-// 更新检查 / 下载设置 / 配置管理 / 浏览器设置 / 问题反馈（新增）；删除「数据恢复」
+const ENTRY_ROW: React.CSSProperties = {
+  display: 'flex',
+  width: '100%',
+  alignItems: 'center',
+  justifyContent: 'space-between',
+  gap: '12px',
+  textAlign: 'left',
+  background: 'transparent',
+  border: 'none',
+  padding: 0,
+  cursor: 'pointer'
+}
+
 export default function SettingsPage() {
   const box = useDataStore((s) => s.box)
   const versionLogs = useDataStore((s) => s.versionLogs)
   const refreshData = useDataStore((s) => s.refresh)
   const platform = useUiStore((s) => s.platform)
-  // v2.6.0：宿主操作系统（更新渠道 UI 平台化；Android 后端恒 'android'）
   const osPlatform = backend.platform
-  const versionLogsDeepLink = useUiStore((s) => s.versionLogsDeepLink)
   const toast = useToast()
 
   const config = useDownloadStore((s) => s.config)
@@ -297,11 +284,8 @@ export default function SettingsPage() {
   const [downloading, setDownloading] = useState(false)
   const [downloaded, setDownloaded] = useState(false)
   const [updatePercent, setUpdatePercent] = useState(0)
-  // v2.6.0：更新类型（稳定版/测试版）与自动检测更新开关
   const [updateType, setUpdateType] = useState<'stable' | 'test'>('stable')
   const [autoCheck, setAutoCheck] = useState(false)
-  // v2.6.0：新版本弹窗由全局 UpdatePrompt 统一渲染（自动检测与手动检查共用），此处只负责打开
-  // v2.7.0 账号系统：当前登录账号（用户卡/权限/账号管理子页数据源）
   const current = useAccountStore((s) => s.current)
 
   useEffect(() => {
@@ -311,10 +295,8 @@ export default function SettingsPage() {
     }).catch(() => {})
   }, [])
 
-  // v2.6.0：版本日志内页（左版本号列表右日志，替代长列表）；首页「版本日志·全部」深链直达内页
   const [logPage, setLogPage] = useState(false)
   const [logIndex, setLogIndex] = useState(0)
-  // v2.7.0：设置子页（资料 / 权限 / 账号管理；点进入内页，不平铺）
   const [userPage, setUserPage] = useState<'profile' | 'perms' | 'accounts' | null>(null)
   useEffect(() => {
     if (useUiStore.getState().versionLogsDeepLink) {
@@ -323,7 +305,6 @@ export default function SettingsPage() {
     }
   }, [])
 
-  // 更新事件：进度同时汇入下载管理（PRD 7.4：更新包下载也显示在下载管理）
   useEffect(() => {
     const off = backend.onUpdateEvent((e) => {
       if (e.type === 'progress') {
@@ -356,9 +337,7 @@ export default function SettingsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  // v2.0.0：应用版本显示本地版本（package.json），与远程 box.json 无关
   const [localVersion, setLocalVersion] = useState('')
-  // v2.0.0：配置导出/导入 + 下载历史开关
   const [keepHistory, setKeepHistory] = useState(false)
   useEffect(() => {
     void backend.getConfig().then((cfg) => setKeepHistory(cfg.keepDownloadHistory)).catch(() => {})
@@ -405,7 +384,6 @@ export default function SettingsPage() {
     setChecking(true)
     try {
       const res = await backend.checkUpdate()
-      // v2.6.0 第 7 条：打开全局新版本弹窗；版本跨度 ≥2 个级别 → 强制更新（只能立即更新/开发者测试）
       const forced = res.hasUpdate && !!res.latest && versionDistance(res.latest, res.current) >= 2
       setResult(res)
       if (res.hasUpdate) {
@@ -416,7 +394,6 @@ export default function SettingsPage() {
     }
   }
 
-  // v2.6.0：立即下载更新（设置页「下载更新」按钮，检测渠道固定 GitHub）
   const onDownload = async (): Promise<void> => {
     setDownloading(true)
     try {
@@ -432,441 +409,484 @@ export default function SettingsPage() {
     }
   }
 
-  // v2.6.0：检测渠道固定 GitHub；网盘只作为手动下载入口（按钮在检测区下方）
   const openNetdiskUpdate = (): void => {
     openClaim(UPDATE_CHANNEL_INFO.netdisk.fileUrl ?? '')
   }
 
-  // 问题反馈入口已移除（v2.4.0：官方反馈页关闭），社区联系走「关于应用」的社区 QQ 群邀请页
-
-  // v2.6.0 版本日志内页：左侧版本号列表 + 右侧完整日志
+  // 版本日志内页（M3E 窗口尺寸类适配）：
+  // ・宽屏（≥840px，expanded）：左侧版本号列表（220px）+ 右侧完整日志两栏；
+  // ・窄屏（<840px，安卓/手机/窄窗口）：版本号改为顶部横向芯片条 + 日志全宽整页滚动，
+  //   不再出现「日志栏被挤成 4~5 字一行」的问题。
   if (logPage && versionLogs.length > 0) {
     const active = versionLogs[Math.min(logIndex, versionLogs.length - 1)]
     return (
-      <Box p={6} maxW="980px">
-        <Flex align="center" gap={3} mb={5}>
-          <Button
-            size="sm"
-            leftIcon={<FiArrowLeft />}
-            variant="outline"
-            borderColor="pborder"
-            color="ptext"
-            _hover={{ bg: 'hoverbg' }}
-            onClick={() => setLogPage(false)}
+      <div style={{ padding: '4px 24px 24px', maxWidth: '980px' }}>
+        <M3TopBar title="版本日志" onBack={() => setLogPage(false)} backLabel="返回设置" mb={16} />
+        <div className="pbox-log-wrap">
+          {/* 窄屏：版本号横向芯片条 */}
+          <div className="pbox-log-chips" role="tablist" aria-label="版本列表">
+            {versionLogs.map((v, i) => {
+              const isActive = i === Math.min(logIndex, versionLogs.length - 1)
+              return (
+                <M3Chip
+                  key={v.version}
+                  selected={isActive}
+                  onClick={() => setLogIndex(i)}
+                  title={v.version}
+                >
+                  {v.version}
+                  {i === 0 ? ' 最新' : ''}
+                </M3Chip>
+              )
+            })}
+          </div>
+          {/* 宽屏：版本号侧栏 */}
+          <M3Card
+            className="pbox-log-list"
+            variant="outlined"
+            padding="10px"
+            style={{ width: '220px', flexShrink: 0, maxHeight: '70vh', overflowY: 'auto' }}
           >
-            返回设置
-          </Button>
-          <Heading size="md" color="ptext">
-            版本日志
-          </Heading>
-        </Flex>
-        <Flex gap={5} align="flex-start">
-          <Box w="220px" flexShrink={0} className="pbox-glass" p={3} maxH="70vh" overflowY="auto">
-            <VStack align="stretch" spacing={1}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
               {versionLogs.map((v, i) => {
-                const active = i === Math.min(logIndex, versionLogs.length - 1)
+                const isActive = i === Math.min(logIndex, versionLogs.length - 1)
                 return (
-                  <Flex
+                  <button
                     key={v.version}
-                    as="button"
-                    align="center"
-                    justify="space-between"
-                    px={3}
-                    py={2}
-                    rounded="md"
-                    fontSize="sm"
-                    bg={active ? 'var(--pbox-nav-active)' : 'transparent'}
-                    color={active ? 'ptext' : 'ptextmuted'}
-                    fontWeight={active ? 'semibold' : 'normal'}
-                    _hover={{ bg: 'var(--pbox-nav-active)' }}
+                    type="button"
                     onClick={() => setLogIndex(i)}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: '8px',
+                      padding: '8px 12px',
+                      borderRadius: '999px',
+                      border: 'none',
+                      cursor: 'pointer',
+                      fontSize: '13px',
+                      fontWeight: isActive ? 600 : 400,
+                      background: isActive ? 'var(--secondary-container)' : 'transparent',
+                      color: isActive ? 'var(--on-secondary-container)' : 'var(--on-surface-variant)',
+                      textAlign: 'left'
+                    }}
                   >
-                    <Text noOfLines={1}>{v.version}</Text>
+                    <span style={{ whiteSpace: 'normal', wordBreak: 'break-word' }}>{v.version}</span>
                     {i === 0 && (
-                      <Badge colorScheme="gray" variant="subtle" borderRadius="full" fontSize="2xs">
+                      <span
+                        style={{
+                          flexShrink: 0,
+                          padding: '0 8px',
+                          height: '20px',
+                          lineHeight: '20px',
+                          borderRadius: '999px',
+                          background: 'var(--primary-container)',
+                          color: 'var(--on-primary-container)',
+                          fontSize: '10px',
+                          fontWeight: 600
+                        }}
+                      >
                         最新
-                      </Badge>
+                      </span>
                     )}
-                  </Flex>
+                  </button>
                 )
               })}
-            </VStack>
-          </Box>
-          <Box flex="1" minW={0} className="pbox-glass" p={5} maxH="70vh" overflowY="auto">
-            <Badge colorScheme="gray" variant="subtle" borderRadius="full" mb={3}>
+            </div>
+          </M3Card>
+          {/* 日志正文：窄屏全宽整页滚动；宽屏占满剩余宽度 */}
+          <M3Card className="pbox-log-content" padding="20px">
+            <span
+              style={{
+                display: 'inline-block',
+                padding: '0 10px',
+                height: '24px',
+                lineHeight: '24px',
+                borderRadius: '999px',
+                background: 'var(--secondary-container)',
+                color: 'var(--on-secondary-container)',
+                fontSize: '12px',
+                fontWeight: 600,
+                marginBottom: '12px'
+              }}
+            >
               {active?.version}
-            </Badge>
-            <Text fontSize="sm" color="ptextmuted" whiteSpace="pre-wrap" lineHeight="1.9">
+            </span>
+            <p
+              style={{
+                margin: 0,
+                fontSize: '13px',
+                lineHeight: 1.9,
+                color: 'var(--on-surface-variant)',
+                whiteSpace: 'pre-wrap',
+                wordBreak: 'break-word'
+              }}
+            >
               {active?.log}
-            </Text>
-          </Box>
-        </Flex>
-      </Box>
+            </p>
+          </M3Card>
+        </div>
+      </div>
     )
   }
 
-  // v2.7.0：设置子页路由（资料 / 权限 / 账号管理）
+  // 设置子页路由（资料 / 权限 / 账号管理）
   if (userPage === 'profile') return <ProfilePage onBack={() => setUserPage(null)} />
   if (userPage === 'perms') return <PermsPage onBack={() => setUserPage(null)} />
   if (userPage === 'accounts') return <AccountsPage onBack={() => setUserPage(null)} />
 
   return (
-    <Box p={6} maxW="820px">
-      <Heading size="md" mb={4} color="ptext">
-        设置
-      </Heading>
+    <div style={{ padding: '4px 24px 24px', maxWidth: '860px' }}>
+      <M3TopBar title="设置" mb={16} />
 
-      {/* v2.7.0 用户卡：三行纵向（用户名/徽章/状态），点击进入资料内页 */}
+      {/* 用户卡：三行纵向（用户名/徽章/状态），点击进入资料内页 */}
       {current ? (
         <UserCard account={current} onClick={() => setUserPage('profile')} />
       ) : (
-        <Box mb={4} p={4} className="pbox-glass">
-          <Text fontSize="sm" color="ptextmuted">未登录，登录后可管理账号与权限。</Text>
-        </Box>
+        <M3Card padding="16px" style={{ marginBottom: '16px' }}>
+          <span style={{ fontSize: '13px', color: 'var(--on-surface-variant)' }}>
+            未登录，登录后可管理账号与权限。
+          </span>
+        </M3Card>
       )}
 
-      {/* 关于应用（v2.6.0：去掉折叠与「展开阅读」，信息直接平铺） */}
+      {/* 关于应用 */}
       <Section title="关于应用">
         <Row label="应用名称" value={box?.app_name ?? 'Pointers-BOX'} />
-        <Row label="应用版本" value={localVersion ? `v${localVersion}` : 'v2.6.0'} />
+        <Row label="应用版本" value={localVersion ? `v${localVersion}` : 'v2.8.0'} />
         <Row label="开发者" value={box?.developer} />
-        <Row
-          label="社区 QQ 群"
-          value={box?.community_qq}
-          onClick={() => void openClaim(QQ_GROUP_LINK)}
-        />
+        <Row label="社区 QQ 群" value={box?.community_qq} onClick={() => void openClaim(QQ_GROUP_LINK)} />
         <Row label="通用密钥" value={box?.general_key} />
-        <Box>
-          <Text fontSize="sm" color="ptextmuted" mb={1}>
-            应用简介
-          </Text>
-          <Text fontSize="sm" color="ptextmuted" whiteSpace="pre-wrap" wordBreak="break-all">
+        <div>
+          <div style={{ fontSize: '13px', color: 'var(--on-surface-variant)', marginBottom: '4px' }}>应用简介</div>
+          <div style={{ fontSize: '13px', lineHeight: '20px', color: 'var(--on-surface-variant)', whiteSpace: 'pre-wrap', wordBreak: 'break-all' }}>
             {box?.app_introduction || '暂未获取到应用简介'}
-          </Text>
-        </Box>
+          </div>
+        </div>
         <Row label="版权声明" value={box?.copyright} />
       </Section>
 
-      {/* 版本日志（v2.6.0）：卡片内只显示最新一条摘要，全部日志进内页分栏查看 */}
-      <Box>
-        <Section title="版本日志">
-          {versionLogs.length === 0 ? (
-            <Flex align="center" justify="space-between" gap={3} wrap="wrap">
-              <Text fontSize="sm" color="ptextmuted">
-                暂无版本日志（离线或服务器尚未配置）
-              </Text>
-              <Button
-                size="sm"
-                variant="outline"
-                leftIcon={<FiRefreshCw />}
-                borderColor="pborder"
-                color="ptext"
-                _hover={{ bg: 'hoverbg' }}
-                onClick={() => void refreshData(true)}
-              >
-                刷新
-              </Button>
-            </Flex>
-          ) : (
-            <>
-              <Box
-                borderWidth="1px"
-                borderColor="pborder"
-                borderRadius="md"
-                bg="pinput"
-                p={3}
-                mb={3}
-              >
-                <Badge colorScheme="gray" variant="subtle" borderRadius="full" mb={2}>
-                  最新 · {versionLogs[0]?.version}
-                </Badge>
-                <Text fontSize="sm" color="ptextmuted" whiteSpace="pre-wrap" noOfLines={5}>
-                  {versionLogs[0]?.log}
-                </Text>
-              </Box>
-              <GlassButton
-                size="sm"
-                variant="ghost"
-                ariaLabel="查看全部版本日志"
-                onClick={() => {
-                  setLogIndex(0)
-                  setLogPage(true)
+      {/* 版本日志：卡片内显示最新一条摘要，全部日志进内页分栏查看 */}
+      <Section title="版本日志">
+        {versionLogs.length === 0 ? (
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap' }}>
+            <span style={{ fontSize: '13px', color: 'var(--on-surface-variant)' }}>
+              暂无版本日志（离线或服务器尚未配置）
+            </span>
+            <M3Button size="xs" variant="outlined" leading={<FiRefreshCw size={14} />} onClick={() => void refreshData(true)}>
+              刷新
+            </M3Button>
+          </div>
+        ) : (
+          <>
+            <M3Card variant="filled" shape="sm" padding="12px">
+              <span
+                style={{
+                  display: 'inline-block',
+                  padding: '0 10px',
+                  height: '24px',
+                  lineHeight: '24px',
+                  borderRadius: '999px',
+                  background: 'var(--secondary-container)',
+                  color: 'var(--on-secondary-container)',
+                  fontSize: '12px',
+                  fontWeight: 600,
+                  marginBottom: '8px'
                 }}
               >
-                查看全部 {versionLogs.length} 条
-              </GlassButton>
-            </>
-          )}
-        </Section>
-      </Box>
+                最新 · {versionLogs[0]?.version}
+              </span>
+              <p
+                style={{
+                  margin: 0,
+                  fontSize: '13px',
+                  lineHeight: '20px',
+                  color: 'var(--on-surface-variant)',
+                  whiteSpace: 'pre-wrap',
+                  wordBreak: 'break-word'
+                }}
+              >
+                {versionLogs[0]?.log}
+              </p>
+            </M3Card>
+            <M3Button
+              size="xs"
+              variant="tonal"
+              ariaLabel="查看全部版本日志"
+              onClick={() => {
+                setLogIndex(0)
+                setLogPage(true)
+              }}
+              style={{ alignSelf: 'flex-start' }}
+            >
+              查看全部 {versionLogs.length} 条
+            </M3Button>
+          </>
+        )}
+      </Section>
 
-      {/* 主题（v2.6.0：去掉折叠，直接展开显示） */}
+      {/* 主题 */}
       <Section title="主题">
         <ThemeSectionInner />
       </Section>
 
-      {/* 检查更新（v2.6.0：检测渠道固定 GitHub，不再做渠道下拉；网盘更新按钮常在） */}
+      {/* 检查更新 */}
       <Section title="更新检查">
-        <Flex align="center" justify="space-between" wrap="wrap" gap={3}>
-          {/* 更新模式（v2.6.0：下拉选择——稳定版 / 测试版） */}
-          <Flex align="center" gap={2}>
-            <Text fontSize="sm" color="pprimary" whiteSpace="nowrap" flexShrink={0}>
-              更新模式
-            </Text>
-            <Select value={updateType} onChange={(e) => {
-              const next = e.target.value as UpdateType
-              setUpdateType(next)
-              setResult(null)
-              void useDownloadStore.getState().saveConfig({ updateType: next })
-            }} style={{ minWidth: 200 }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+            <span style={{ fontSize: '13px', color: 'var(--on-surface-variant)', whiteSpace: 'nowrap' }}>更新模式</span>
+            <select
+              className="m3-select"
+              aria-label="更新模式"
+              value={updateType}
+              onChange={(e) => {
+                const next = e.target.value as UpdateType
+                setUpdateType(next)
+                setResult(null)
+                void useDownloadStore.getState().saveConfig({ updateType: next })
+              }}
+              style={{ minWidth: '180px' }}
+            >
               <option value="stable">稳定版</option>
               <option value="test">测试版</option>
-            </Select>
-          </Flex>
-          {/* 自动检测更新（v2.6.0：开关，符合设置 UI 交互规则——单选项用开关）——启用后每次启动约 5 秒后自动检测版本 */}
-          <Flex align="center" gap={2}>
-            <Switch isChecked={autoCheck} aria-label="自动检测更新" onChange={(e) => { setAutoCheck(e.target.checked); void useDownloadStore.getState().saveConfig({ autoCheckUpdate: e.target.checked }) }} />
-            <Text fontSize="sm" color="pprimary">自动检测更新</Text>
-          </Flex>
-        </Flex>
-        <Flex align="center" justify="space-between" wrap="wrap" gap={3}>
-          <Text fontSize="sm" color="pprimarymuted">当前版本：{result?.current ? `v${result.current}` : localVersion ? `v${localVersion}` : 'v2.6.0'}</Text>
-          <Button size="sm" leftIcon={<FiRefreshCw />} isLoading={checking} onClick={() => void onCheck()}>
-            检查更新
-          </Button>
-        </Flex>
-        {/* v2.6.0 第 6 条：检测区下方加网盘更新按钮——跳转内嵌浏览器打开网盘更新链接 */}
-        <Button size="sm" variant="outline" borderColor="pborder" color="pprimary" onClick={openNetdiskUpdate}>
+            </select>
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+            <M3Switch
+              checked={autoCheck}
+              ariaLabel="自动检测更新"
+              onChange={(v) => {
+                setAutoCheck(v)
+                void useDownloadStore.getState().saveConfig({ autoCheckUpdate: v })
+              }}
+            />
+            <span style={{ fontSize: '13px', color: 'var(--on-surface-variant)' }}>自动检测更新</span>
+          </div>
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap' }}>
+          <span style={{ fontSize: '13px', color: 'var(--on-surface-variant)' }}>
+            当前版本：{result?.current ? `v${result.current}` : localVersion ? `v${localVersion}` : 'v2.8.0'}
+          </span>
+          <M3Button size="s" variant="filled" leading={<FiRefreshCw size={15} />} disabled={checking} onClick={() => void onCheck()}>
+            {checking ? '检查中…' : '检查更新'}
+          </M3Button>
+        </div>
+        <M3Button size="s" variant="outlined" onClick={openNetdiskUpdate} style={{ alignSelf: 'flex-start' }}>
           网盘更新
-        </Button>
+        </M3Button>
         {result && !result.error && (
-          <Stack spacing={2} mt={1}>
-            <Text fontSize="sm" color="ptext">
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+            <div style={{ fontSize: '13px', color: 'var(--on-surface)' }}>
               最新版本：
-              <Text as="span" fontWeight="bold">
-                {result.latest ?? '未知'}
-              </Text>
+              <span style={{ fontWeight: 700 }}>{result.latest ?? '未知'}</span>
               {result.hasUpdate ? (
-                <Text as="span" color="green.400" ml={2}>
-                  （发现新版本）
-                </Text>
+                <span style={{ color: 'var(--primary)', marginLeft: '8px' }}>（发现新版本）</span>
               ) : (
-                <Text as="span" color="ptextmuted" ml={2}>
-                  （已是最新）
-                </Text>
+                <span style={{ color: 'var(--on-surface-variant)', marginLeft: '8px' }}>（已是最新）</span>
               )}
-            </Text>
+            </div>
             {result.releaseNotes && (
-              <Text fontSize="xs" color="ptextmuted" whiteSpace="pre-wrap" noOfLines={4}>
+              <p
+                style={{
+                  margin: 0,
+                  fontSize: '12px',
+                  lineHeight: '18px',
+                  color: 'var(--on-surface-variant)',
+                  whiteSpace: 'pre-wrap',
+                  wordBreak: 'break-word'
+                }}
+              >
                 {result.releaseNotes}
-              </Text>
+              </p>
             )}
             {result.hasUpdate && !downloaded && (
-              <Button
-                size="sm"
-                leftIcon={<FiDownload />}
-                colorScheme="brand"
-                isLoading={downloading}
+              <M3Button
+                size="s"
+                variant="filled"
+                leading={<FiDownload size={15} />}
+                disabled={downloading}
                 onClick={() => void onDownload()}
-                w="fit-content"
+                style={{ alignSelf: 'flex-start' }}
               >
-                下载更新
-              </Button>
+                {downloading ? '下载中…' : '下载更新'}
+              </M3Button>
             )}
-            {downloading && (
-              <Progress size="sm" colorScheme="brand" value={updatePercent} hasStripe isAnimated />
-            )}
+            {downloading && <M3Progress value={updatePercent} ariaLabel="更新包下载进度" />}
             {downloaded && (
-              <Button
-                size="sm"
-                colorScheme="green"
+              <M3Button
+                size="s"
+                variant="filled"
                 onClick={() => void backend.installUpdate()}
-                w="fit-content"
+                style={{ alignSelf: 'flex-start' }}
               >
                 重启并安装更新
-              </Button>
+              </M3Button>
             )}
-          </Stack>
+          </div>
         )}
         {result?.error && (
-          <Text fontSize="sm" color="orange.300" mt={2}>
-            检查更新失败：{result.error}
-          </Text>
+          <span style={{ fontSize: '13px', color: 'var(--error)' }}>检查更新失败：{result.error}</span>
         )}
       </Section>
 
-      {/* v2.7.0 账号管理入口（多账号切换/删除/密保/找回） */}
+      {/* 账号管理入口 */}
       <Section title="账号管理">
-        <Flex as="button" type="button" w="100%" align="center" justify="space-between" gap={3} textAlign="left" onClick={() => setUserPage('accounts')}>
-          <Box minW={0}>
-            <Text fontSize="sm" color="pprimary">账号管理</Text>
-            <Text fontSize="xs" color="ptextmuted">多账号切换 / 删除 / 修改密保问题 / 账号找回</Text>
-          </Box>
-          <Text fontSize="sm" color="ptextmuted" flexShrink={0}>进入管理 ›</Text>
-        </Flex>
+        <button type="button" style={ENTRY_ROW} onClick={() => setUserPage('accounts')}>
+          <div style={{ minWidth: 0 }}>
+            <div style={{ fontSize: '13px', color: 'var(--primary)', fontWeight: 600 }}>账号管理</div>
+            <div style={{ fontSize: '12px', color: 'var(--on-surface-variant)' }}>多账号切换 / 删除 / 修改密保问题 / 账号找回</div>
+          </div>
+          <span style={{ fontSize: '13px', color: 'var(--on-surface-variant)', flexShrink: 0 }}>进入管理 ›</span>
+        </button>
       </Section>
 
-      {/* 下载设置（PRD 4.4：默认下载路径 + 持久化；v2.3.0 Android 无下载功能，整节隐藏） */}
+      {/* 下载设置 */}
       {platform !== 'android' && (
         <Section title="下载设置">
-        <Flex align="center" justify="space-between" gap={3} wrap="wrap">
-          <HStack minW={0}>
-            <Icon as={FiFolder} color="brand.400" />
-            <Text fontSize="sm" color="ptext" isTruncated title={config?.downloadDir ?? ''}>
-              {config?.downloadDir ?? '加载中…'}
-            </Text>
-          </HStack>
-          <Button
-            size="sm"
-            variant="outline"
-            borderColor="pborder"
-            color="ptext"
-            _hover={{ bg: 'hoverbg' }}
-            onClick={async () => {
-              const dir = await chooseDir()
-              if (dir) toast({ title: '下载目录已保存', status: 'success', duration: 2000, position: 'top' })
-            }}
-          >
-            更改路径
-          </Button>
-        </Flex>
-        <Flex align="center" justify="space-between" gap={3} wrap="wrap">
-          <Text fontSize="sm" color="ptext">
-            保留下载历史
-            <Text as="span" fontSize="xs" color="ptextmuted" ml={2}>
-              （默认关闭；开启后记录已完成的下载任务）
-            </Text>
-          </Text>
-          <Switch
-            colorScheme="brand"
-            isChecked={keepHistory}
-            onChange={() => void onToggleHistory()}
-            aria-label="保留下载历史"
-          />
-        </Flex>
-        <Text fontSize="xs" color="ptextmuted">
-          路径保存至本地配置，下次启动自动读取
-        </Text>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0, flex: 1 }}>
+              <FiFolder size={16} color="var(--primary)" />
+              <span
+                title={config?.downloadDir ?? ''}
+                style={{
+                  fontSize: '13px',
+                  lineHeight: '18px',
+                  color: 'var(--on-surface)',
+                  whiteSpace: 'normal',
+                  wordBreak: 'break-all'
+                }}
+              >
+                {config?.downloadDir ?? '加载中…'}
+              </span>
+            </div>
+            <M3Button
+              size="xs"
+              variant="outlined"
+              onClick={async () => {
+                const dir = await chooseDir()
+                if (dir) toast({ title: '下载目录已保存', status: 'success', duration: 2000, position: 'top' })
+              }}
+            >
+              更改路径
+            </M3Button>
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap' }}>
+            <span style={{ fontSize: '13px', color: 'var(--on-surface)' }}>
+              保留下载历史
+              <span style={{ fontSize: '12px', color: 'var(--on-surface-variant)', marginLeft: '8px' }}>
+                （默认关闭；开启后记录已完成的下载任务）
+              </span>
+            </span>
+            <M3Switch checked={keepHistory} ariaLabel="保留下载历史" onChange={() => void onToggleHistory()} />
+          </div>
+          <span style={{ fontSize: '12px', color: 'var(--on-surface-variant)' }}>路径保存至本地配置，下次启动自动读取</span>
         </Section>
       )}
 
-      {/* 主页布局（v2.2.0）：堆叠 / 紧凑（每行 2 个）/ 宽展（每行 1 个），默认紧凑 */}
+      {/* 主页布局 */}
       <Section title="主页布局">
-        <Flex align="center" justify="space-between" gap={3} wrap="wrap">
-          <Text fontSize="sm" color="ptext">
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap' }}>
+          <span style={{ fontSize: '13px', color: 'var(--on-surface)' }}>
             卡片布局
-            <Text as="span" fontSize="xs" color="ptextmuted" ml={2}>
+            <span style={{ fontSize: '12px', color: 'var(--on-surface-variant)', marginLeft: '8px' }}>
               （堆叠=全部叠起不分层；紧凑=每行 2 个；宽展=每行 1 个）
-            </Text>
-          </Text>
-          <Select
+            </span>
+          </span>
+          <select
+            className="m3-select"
+            aria-label="主页卡片布局"
             value={config?.homeLayout ?? 'compact'}
             onChange={(e) => void useDownloadStore.getState().saveConfig({ homeLayout: e.target.value as HomeLayout })}
-            maxW="220px"
+            style={{ minWidth: '140px' }}
           >
             <option value="stacked">堆叠</option>
             <option value="compact">紧凑</option>
             <option value="wide">宽展</option>
-          </Select>
-        </Flex>
+          </select>
+        </div>
       </Section>
 
-      {/* 配置导出/导入（v2.0.0：主题/下载路径/收藏一键迁移） */}
+      {/* 配置导出/导入 */}
       <Section title="配置管理">
-        <HStack wrap="wrap">
-          <Button
-            size="sm"
-            variant="outline"
-            leftIcon={<FiSave />}
-            borderColor="pborder"
-            color="ptext"
-            _hover={{ bg: 'hoverbg' }}
-            onClick={() => void onExportConfig()}
-          >
+        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+          <M3Button size="s" variant="outlined" leading={<FiSave size={15} />} onClick={() => void onExportConfig()}>
             导出配置
-          </Button>
-          <Button
-            size="sm"
-            variant="outline"
-            leftIcon={<FiUploadCloud />}
-            borderColor="pborder"
-            color="ptext"
-            _hover={{ bg: 'hoverbg' }}
-            onClick={() => void onImportConfig()}
-          >
+          </M3Button>
+          <M3Button size="s" variant="outlined" leading={<FiUploadCloud size={15} />} onClick={() => void onImportConfig()}>
             导入配置
-          </Button>
-        </HStack>
-        <Text fontSize="xs" color="ptextmuted">
+          </M3Button>
+        </div>
+        <span style={{ fontSize: '12px', color: 'var(--on-surface-variant)' }}>
           导出内容：主题外观 / 强调色 / 下载路径 / 浏览器偏好 / 收藏 / 下载历史开关
-        </Text>
+        </span>
       </Section>
 
-
-      {/* 浏览器设置（v2.5.0：Android 恢复内嵌浏览器，内置/系统可选；桌面端后台标签休眠保留） */}
+      {/* 浏览器设置 */}
       <Section title="浏览器设置">
         {platform === 'android' ? (
           <>
-            <Text fontSize="sm" color="ptext">
-              Android 端打开链接的方式
-            </Text>
-            <Select
+            <span style={{ fontSize: '13px', color: 'var(--on-surface)' }}>Android 端打开链接的方式</span>
+            <select
+              className="m3-select"
+              aria-label="Android 端打开链接的方式"
               value={config?.androidBrowser === 'system' ? 'system' : 'builtin'}
               onChange={(e) =>
                 void useDownloadStore
                   .getState()
                   .saveConfig({ androidBrowser: e.target.value === 'system' ? 'system' : 'builtin' })
               }
-              mt={1.5}
-              maxW="240px"
+              style={{ maxWidth: '280px' }}
             >
               <option value="builtin">内置浏览器（可直接下载）</option>
               <option value="system">系统浏览器</option>
-            </Select>
-            <Text fontSize="xs" color="ptextmuted">
+            </select>
+            <span style={{ fontSize: '12px', color: 'var(--on-surface-variant)' }}>
               内置浏览器支持资源领取与文件下载（下载进度在「下载」页显示）；系统浏览器适合交给更成熟的浏览器处理
-            </Text>
+            </span>
           </>
         ) : (
-          <Text fontSize="sm" color="ptext">
+          <span style={{ fontSize: '13px', color: 'var(--on-surface)' }}>
             桌面端使用内置浏览器；后台标签闲置可自动休眠以释放内存。
-          </Text>
+          </span>
         )}
-        {/* v2.1.0：后台标签闲置休眠（0 = 永不），降低内存占用；仅桌面端有后台标签 */}
         {platform !== 'android' && (
-          <Flex align="center" justify="space-between" gap={3} wrap="wrap" mt={2}>
-            <Text fontSize="sm" color="ptext">
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap', marginTop: '4px' }}>
+            <span style={{ fontSize: '13px', color: 'var(--on-surface)' }}>
               后台标签自动休眠
-              <Text as="span" fontSize="xs" color="ptextmuted" ml={2}>
+              <span style={{ fontSize: '12px', color: 'var(--on-surface-variant)', marginLeft: '8px' }}>
                 （释放闲置标签内存；切换回来时自动重新加载）
-              </Text>
-            </Text>
-            <Select
+              </span>
+            </span>
+            <select
+              className="m3-select"
+              aria-label="后台标签自动休眠"
               value={String(config?.tabSleepMinutes ?? 5)}
               onChange={(e) =>
                 void useDownloadStore.getState().saveConfig({ tabSleepMinutes: Number(e.target.value) })
               }
-              maxW="220px"
+              style={{ minWidth: '140px' }}
             >
               <option value="0">永不</option>
               <option value="2">2 分钟</option>
               <option value="5">5 分钟</option>
               <option value="15">15 分钟</option>
-            </Select>
-          </Flex>
+            </select>
+          </div>
         )}
       </Section>
 
-      {/* v2.7.0 权限入口（开发者模式已并入权限子页，可手动关闭） */}
+      {/* 权限入口 */}
       <Section title="权限">
-        <Flex as="button" type="button" w="100%" align="center" justify="space-between" gap={3} textAlign="left" onClick={() => setUserPage('perms')}>
-          <Box minW={0}>
-            <Text fontSize="sm" color="pprimary">查看与激活权限</Text>
-            <Text fontSize="xs" color="ptextmuted">开发者模式 / Alpha / VIP / Beta（徽章、有效期、激活）</Text>
-          </Box>
-          <Text fontSize="sm" color="ptextmuted" flexShrink={0}>进入权限 ›</Text>
-        </Flex>
+        <button type="button" style={ENTRY_ROW} onClick={() => setUserPage('perms')}>
+          <div style={{ minWidth: 0 }}>
+            <div style={{ fontSize: '13px', color: 'var(--primary)', fontWeight: 600 }}>查看与激活权限</div>
+            <div style={{ fontSize: '12px', color: 'var(--on-surface-variant)' }}>
+              开发者模式 / Alpha / VIP / Beta（徽章、有效期、激活）
+            </div>
+          </div>
+          <span style={{ fontSize: '13px', color: 'var(--on-surface-variant)', flexShrink: 0 }}>进入权限 ›</span>
+        </button>
       </Section>
-    </Box>
+    </div>
   )
 }

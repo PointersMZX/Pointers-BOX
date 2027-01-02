@@ -116,7 +116,7 @@ describe('其余校验器', () => {
       general_key: 'zycx、Pointers',
       developer: 'Pointers',
       community_qq: '335753296',
-      copyright: 'Copyright © 2026'
+      copyright: 'Copyright © 2026-2027'
     }
     expect(validateBoxInfo(good)).toMatchObject({ app_name: 'Pointers-BOX', developer: 'Pointers' })
     expect(validateBoxInfo({ ...good, app_name: '' })).toBeNull()
@@ -148,7 +148,7 @@ describe('v2.3.1 mergeBoxInfo（嵌入 box.json 字段级兜底）', () => {
     general_key: 'zycx（自研项目默认使用项目名称）',
     developer: 'Pointers',
     community_qq: '335753296',
-    copyright: 'Copyright © 2026 Pointers-BOX All Rights Reserved'
+    copyright: 'Copyright © 2026-2027 Pointers-BOX All Rights Reserved'
   }
 
   it('远端/本地缺字段时用嵌入值补齐；非空字段以 overlay 优先', () => {

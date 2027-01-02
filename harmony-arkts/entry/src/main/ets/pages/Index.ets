@@ -169,7 +169,7 @@ struct Index {
     return this.snapshot?.box?.community_qq ?? '';
   }
   private boxCopyright(): string {
-    return this.snapshot?.box?.copyright ?? 'Copyright © 2026 Pointers-BOX All Rights Reserved';
+    return this.snapshot?.box?.copyright ?? 'Copyright © 2026-2027 Pointers-BOX All Rights Reserved';
   }
   private annText(): string {
     const a = this.snapshot?.announcement;

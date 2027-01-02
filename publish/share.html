@@ -5,309 +5,153 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pointers-BOX · 资源分享</title>
 <style>
-  /* ── Pointers-BOX 分享端（v2.7.0 液态玻璃优化版）─────────────────────────────
-     本轮只做两件事：把配色收干净、把玻璃做真。
-     · 配色收敛：全页只留紫系一个色相家族（深紫→紫罗兰→淡紫），金色只出现在字标
-       「BOX」上；删掉旧版锥形渐变里的青/粉、删掉第三颗洋红光斑，降饱和、降亮度。
-     · 玻璃加强：旧版玻璃"看不出来"有三个硬伤——
-       ① backdrop-filter 链里 var() 缺省回落成 none，整条声明非法被丢弃，
-         非 Chromium 直接没有磨砂；
-       ② 位移折射贴图是「全图向中心收缩」，方向不对且强度被砍半，形同虚设；
-       ③ 即便修正方向，Chromium 也会先把 backdrop 降采样再套 SVG 滤镜，卡片里
-         出现大片马赛克色块——比不折射更难看。所以折射层整段移除。
-       现在靠 blur/saturate/brightness 打底，用「左上镜面高光 + 双棱线 + 内圈薄边
-       + 底部厚度暗影 + 流动光泽带 + 跟随指针的光斑与光带」把玻璃感做足；
-       背景另加两道低饱和柔光带，磨砂才有东西可糊。
-     · 材质语言：玻璃底渐变 + blur/saturate/brightness + 双棱线 + 内泛光 + 外投影
-       + 流动光泽带（错相）+ 指针光斑（lerp 水感）。
+  /* ── Pointers-BOX 分享端（v2.8.0 M3E 界面重写）─────────────────────────────
+     Material 3 Expressive：纯黑基底 + 色调面分层 + 形状阶梯（28/16/12）+ 海拔投影。
+     配色由强调色 #7c5cff 经 LCH 色调法生成（与客户端 buildTheme 同源）：
+       primaryContainer #4A3695 / onPrimaryContainer #E8DEFC
+       secondaryContainer #4C4260 / onSecondaryContainer #E6DFF2
+       tertiaryContainer #713244 / onTertiaryContainer #E8DEFA
      零外部依赖；数据同目录 resources.mcx（MCX 加密容器）。
-     性能三原则：动画只动 transform；blur 固定挂元素不逐帧变；色相流动=整层旋转。 */
+     动效只动 transform / opacity；支持 prefers-reduced-motion。 */
   :root {
-    --bg: #0a0714;
-    --violet: #7c5cff;
-    --violet-deep: #5f45d6;
-    --gold: #dfae4e;
-    --text: #ece9f7;
-    --muted: #a49bb8;
-    --g-border: rgba(255, 255, 255, 0.15);
-    --g-rim-top: rgba(255, 255, 255, 0.38);
-    --g-rim-bottom: rgba(255, 255, 255, 0.07);
-    --g-shadow: 0 20px 52px rgba(3, 0, 18, 0.52), 0 3px 12px rgba(3, 0, 18, 0.34);
-    --g-spot: rgba(255, 255, 255, 0.16);
-    --sheen-color: rgba(255, 255, 255, 0.10);
+    --surface: #000000;
+    --surface-low: #0b0b0b;
+    --surface-container: #121212;
+    --surface-container-high: #1a1a1a;
+    --surface-container-highest: #242424;
+    --on-surface: #f2f2f2;
+    --on-surface-variant: #9a9a9a;
+    --outline-variant: rgba(255, 255, 255, 0.14);
+    --primary: #7c5cff;
+    --on-primary: #ffffff;
+    --primary-container: #4a3695;
+    --on-primary-container: #e8defc;
+    --secondary-container: #4c4260;
+    --on-secondary-container: #e6dff2;
+    --tertiary: #fdb2c3;
+    --tertiary-container: #713244;
+    --on-tertiary-container: #e8defa;
+    --error: #ffb4ab;
+    --elev-1: 0 1px 3px rgba(0, 0, 0, 0.45);
+    --elev-2: 0 4px 14px rgba(0, 0, 0, 0.50);
+    --elev-3: 0 14px 36px rgba(0, 0, 0, 0.55);
+    --ease-emphasized: cubic-bezier(0.05, 0.7, 0.1, 1);
+    --shape-sm: 12px;
+    --shape-md: 16px;
+    --shape-xl: 28px;
+    --shape-full: 999px;
   }
   * { box-sizing: border-box; }
   html, body { min-height: 100%; }
   body {
     margin: 0;
     min-height: 100vh;
-    background:
-      radial-gradient(900px 620px at 20% -8%, rgba(124, 92, 255, 0.16), transparent 66%),
-      radial-gradient(760px 520px at 88% 106%, rgba(96, 72, 190, 0.16), transparent 66%),
-      var(--bg);
-    color: var(--text);
+    background: var(--surface);
+    color: var(--on-surface);
     font-family: "Segoe UI", "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
     display: flex;
     justify-content: center;
     padding: 34px 16px 48px;
     overflow-x: hidden;
+    -webkit-font-smoothing: antialiased;
   }
   main { width: 100%; max-width: 540px; position: relative; z-index: 1; }
 
-  /* ── 背景流动层（单色相：锥形缓转 + 柔光带 + 两光斑 + 噪点；只动 transform）── */
-  .bg-conic {
-    position: fixed; inset: -30%; z-index: 0; pointer-events: none;
-    background: conic-gradient(from 210deg at 50% 50%,
-      rgba(124, 92, 255, 0.15), rgba(74, 54, 168, 0.10),
-      rgba(124, 92, 255, 0.05), rgba(60, 44, 140, 0.12),
-      rgba(124, 92, 255, 0.15));
-    filter: blur(64px);
-    animation: bgSpin 120s linear infinite;
-    will-change: transform;
-    transform: translateZ(0);
+  /* ── 头部：产品 Logo（内嵌 data URI）+ 品牌名 + 分享端芯片 ── */
+  .head { display: flex; flex-direction: column; align-items: center; gap: 10px; margin-bottom: 24px; }
+  .mark {
+    width: 48px; height: 48px; border-radius: 14px;
+    display: block;
+    box-shadow: var(--elev-2);
   }
-  @keyframes bgSpin { to { transform: translateZ(0) rotate(1turn); } }
-
-  /* 柔光带：玻璃要"有东西可折射"才看得出磨砂，这两道低饱和光带就是折射对象 */
-  .bg-aurora {
-    position: fixed; inset: -22%; z-index: 0; pointer-events: none;
-    background:
-      linear-gradient(104deg, transparent 14%, rgba(140, 112, 255, 0.16) 32%, rgba(206, 190, 255, 0.05) 45%, transparent 60%),
-      linear-gradient(76deg, transparent 42%, rgba(96, 70, 220, 0.14) 62%, transparent 80%);
-    filter: blur(44px);
-    animation: auroraDrift 34s ease-in-out infinite alternate;
-    will-change: transform;
-  }
-  @keyframes auroraDrift {
-    0%   { transform: translate3d(-3%, -2%, 0) scale(1.05); }
-    100% { transform: translate3d(4%, 3%, 0) scale(1.14); }
-  }
-
-  .bg-blob {
-    position: fixed; z-index: 0; pointer-events: none;
-    border-radius: 9999px;
-    filter: blur(64px);
-    opacity: 0.30;
-    will-change: transform;
-  }
-  .bg-blob.b1 {
-    width: 44vw; height: 44vw; left: -12vw; top: -16vw;
-    background: radial-gradient(circle, #6b4dd6 0%, transparent 70%);
-    animation: bgDrift1 26s ease-in-out infinite alternate;
-  }
-  .bg-blob.b2 {
-    width: 38vw; height: 38vw; right: -12vw; bottom: -14vw;
-    background: radial-gradient(circle, #4a3790 0%, transparent 70%);
-    animation: bgDrift2 34s ease-in-out infinite alternate-reverse;
-    animation-delay: -9s;
-  }
-  /* 两条异路径：与 26/34s 互质周期配合，光斑永不整体重复 */
-  @keyframes bgDrift1 {
-    0%   { transform: translate(0, 0) scale(1); }
-    50%  { transform: translate(6vw, 4vh) scale(1.12); }
-    100% { transform: translate(-4vw, 6vh) scale(0.94); }
-  }
-  @keyframes bgDrift2 {
-    0%   { transform: translate(0, 0) scale(1.15); }
-    50%  { transform: translate(-8vw, -5vh) scale(0.9); }
-    100% { transform: translate(5vw, -7vh) scale(1.3); }
-  }
-  .bg-grain {
-    position: fixed; inset: 0; z-index: 0; pointer-events: none;
-    opacity: 0.05; mix-blend-mode: overlay;
-    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");
-  }
-
-  /* ── 液态玻璃材质 ─────────────────────────────────────────────────────────
-     只用 blur/saturate/brightness 打底（原因见下），玻璃的"厚度"靠四层棱线/泛光/
-     暗影 + 左上镜面高光 + 流动光泽带 + 指针光斑/光带叠出来。 */
-  .glass {
-    position: relative;
-    isolation: isolate;
-    overflow: hidden;
-    /* 玻璃底：左上角一枚镜面高光 + 对角渐变厚度；只用白色，色相交给背景 */
-    background:
-      radial-gradient(130% 100% at 14% 0%, rgba(255, 255, 255, 0.12) 0%, rgba(255, 255, 255, 0.04) 34%, transparent 62%),
-      linear-gradient(158deg, rgba(255, 255, 255, 0.080) 0%, rgba(255, 255, 255, 0.026) 40%, rgba(255, 255, 255, 0.048) 100%);
-    /* 只用 blur/saturate/brightness：Chromium 对 backdrop-filter 里的 url() 位移滤镜
-       会先把背景降采样再放大，边缘出现大片马赛克（v2.6 玻璃发糊的真凶），故不再使用。 */
-    backdrop-filter: blur(28px) saturate(130%) brightness(1.06);
-    -webkit-backdrop-filter: blur(28px) saturate(130%) brightness(1.06);
-    border: 1px solid var(--g-border);
-    box-shadow:
-      inset 0 1px 0 var(--g-rim-top),                     /* 顶部棱线 */
-      inset 0 -1px 0 var(--g-rim-bottom),                 /* 底部棱线 */
-      inset 0 0 0 1px rgba(255, 255, 255, 0.035),         /* 内圈薄边 */
-      inset 0 26px 36px -24px rgba(255, 255, 255, 0.10),  /* 顶部内泛光 */
-      inset 0 -28px 36px -28px rgba(0, 0, 0, 0.50),       /* 底部厚度暗影 */
-      var(--g-shadow);
-    transition: border-color 0.3s ease, box-shadow 0.3s ease;
-  }
-  @media (hover: hover) {
-    .glass:hover { border-color: rgba(255, 255, 255, 0.22); }
-  }
-  /* 流动光泽带：斜 105° 白带周期扫过（划完停半拍再循环）；卡片间错相 */
-  .glass::before {
-    content: "";
-    position: absolute; inset: -40% -60%;
-    z-index: -1; pointer-events: none;
-    background: linear-gradient(105deg, transparent 38%, var(--sheen-color) 50%, transparent 62%);
-    transform: translateX(-60%) skewX(-14deg);
-    animation: glassSheen 11s ease-in-out infinite;
-    animation-delay: var(--sheen-delay, 0s);
-    will-change: transform;
-  }
-  @keyframes glassSheen {
-    0%   { transform: translateX(-60%) skewX(-14deg); }
-    55%  { transform: translateX(60%) skewX(-14deg); }
-    100% { transform: translateX(60%) skewX(-14deg); }
-  }
-  /* 指针光斑 + 随指针横移的镜面光带：跟全局 --mx/--my（lerp 水感）在玻璃表面游走，
-     hover 浮现；触屏恒 0 天然关闭 */
-  .glass::after {
-    content: "";
-    position: absolute; inset: 0;
-    z-index: -1; pointer-events: none;
-    background:
-      radial-gradient(340px 190px at calc(50% + var(--mx, 0) * 46%) calc(50% + var(--my, 0) * 46%), var(--g-spot), transparent 64%),
-      linear-gradient(115deg,
-        transparent calc(50% + var(--mx, 0) * 42% - 11%),
-        rgba(255, 255, 255, 0.07) calc(50% + var(--mx, 0) * 42%),
-        transparent calc(50% + var(--mx, 0) * 42% + 11%));
-    opacity: 0;
-    transition: opacity 0.45s ease;
-  }
-  .glass:hover::after { opacity: 1; }
-
-  /* 不支持 backdrop-filter 的浏览器：给一层实底，保证文字可读 */
-  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-    .glass { background: rgba(24, 18, 42, 0.88); }
-  }
-
-  /* 头部（纯文字 Logo 行） */
-  .head { text-align: center; margin-bottom: 22px; }
-  .head .logo { font-size: 1.32rem; font-weight: 800; letter-spacing: 0.05em; text-shadow: 0 2px 18px rgba(124, 92, 255, 0.40); }
-  .head .logo b { color: var(--gold); }
-  .head .tag {
+  .brand { font-size: 1.32rem; font-weight: 700; letter-spacing: 0.04em; }
+  .tag {
     display: inline-block;
-    margin-top: 8px;
-    font-size: 0.7rem;
-    letter-spacing: 0.16em;
-    color: var(--muted);
-    background: rgba(255, 255, 255, 0.05);
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    border-radius: 999px;
+    font-size: 0.72rem;
+    letter-spacing: 0.14em;
+    color: var(--on-secondary-container);
+    background: var(--secondary-container);
+    border-radius: var(--shape-full);
     padding: 3px 12px;
   }
 
-  /* 主卡片：正常大圆角（绝不做胶囊——v2.4.0「两坨胶囊」的教训） */
+  /* ── 主卡片（M3 elevated card：surfaceContainer + 28 圆角 + 海拔） ── */
   .card {
-    border-radius: 16px;
+    border-radius: var(--shape-xl);
     padding: 26px 24px;
+    background: var(--surface-container);
+    border: 1px solid var(--outline-variant);
+    box-shadow: var(--elev-3);
   }
 
   /* 状态（加载中 / 失效 / 失败） */
-  .state { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 22px 0 18px; text-align: center; }
-  .state p { margin: 0; color: var(--muted); font-size: 0.92rem; line-height: 1.9; }
-  .loader {
-    width: 56px; height: 56px;
-    border-radius: 9999px;
-    background: rgba(124, 92, 255, 0.10);
-    border: 1px solid rgba(124, 92, 255, 0.28);
-    display: flex; align-items: center; justify-content: center;
-    overflow: hidden;
-  }
-  .drop {
-    width: 14px; height: 14px;
-    background: linear-gradient(118deg, #6b50e0, #a992ff);
-    border-radius: 50% 50% 50% 0;
-    transform: rotate(-45deg);
-    animation: dropFall 1.1s cubic-bezier(0.5, 0, 0.3, 1) infinite;
-    box-shadow: 0 0 12px rgba(124, 92, 255, 0.50);
-  }
-  @keyframes dropFall {
-    0%   { transform: rotate(-45deg) translateY(-8px) scale(1); opacity: 0.9; }
-    55%  { transform: rotate(-45deg) translateY(6px) scale(0.82, 1.18); opacity: 1; }
-    75%  { transform: rotate(-45deg) translateY(8px) scale(1.16, 0.72); opacity: 0.5; }
-    100% { transform: rotate(-45deg) translateY(-8px) scale(1); opacity: 0.9; }
-  }
+  .state { display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 24px 0 18px; text-align: center; }
+  .state p { margin: 0; color: var(--on-surface-variant); font-size: 0.92rem; line-height: 1.9; }
+  .loader { width: 56px; height: 56px; }
+  .loader path { fill: none; stroke: var(--primary); stroke-width: 11; stroke-linecap: round; stroke-linejoin: round; }
 
   /* 详情内容 */
   .badge {
     display: inline-block;
     font-size: 0.72rem;
-    color: #d5cbff;
-    background: rgba(124, 92, 255, 0.16);
-    border: 1px solid rgba(124, 92, 255, 0.40);
-    border-radius: 999px;
+    color: var(--on-primary-container);
+    background: var(--primary-container);
+    border-radius: var(--shape-full);
     padding: 3px 14px;
     margin-bottom: 12px;
-    letter-spacing: 0.08em;
+    letter-spacing: 0.06em;
+    font-weight: 600;
   }
-  h2 { font-size: 1.22rem; margin: 0 0 6px; line-height: 1.45; font-weight: 800; }
-  .meta { color: var(--muted); font-size: 0.78rem; margin: 0 0 14px; letter-spacing: 0.04em; }
+  h2 { font-size: 1.32rem; margin: 0 0 6px; line-height: 1.4; font-weight: 700; }
+  .meta { color: var(--on-surface-variant); font-size: 0.78rem; margin: 0 0 14px; letter-spacing: 0.04em; }
   .intro {
     font-size: 0.9rem;
     line-height: 1.9;
     white-space: pre-wrap;
     margin: 0 0 18px;
-    color: var(--text);
+    color: var(--on-surface);
   }
-  .items-title { font-size: 0.85rem; font-weight: 700; margin: 0 0 12px; color: var(--muted); letter-spacing: 0.06em; }
+  .items-title { font-size: 0.82rem; font-weight: 600; margin: 0 0 12px; color: var(--on-surface-variant); letter-spacing: 0.06em; }
 
-  /* 分享项 = 轻一档玻璃行（与主卡拉开层次；光泽带三档错相） */
+  /* 分享项 = M3 filled 行（surfaceContainerHigh + 16 圆角） */
   .item {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    border-radius: 12px;
+    border-radius: var(--shape-md);
     padding: 12px 16px;
     margin-bottom: 10px;
-    background:
-      radial-gradient(120% 120% at 12% 0%, rgba(255, 255, 255, 0.12) 0%, transparent 56%),
-      linear-gradient(158deg, rgba(255, 255, 255, 0.070) 0%, rgba(255, 255, 255, 0.022) 46%, rgba(255, 255, 255, 0.038) 100%);
-    backdrop-filter: blur(16px) saturate(118%) brightness(1.04);
-    -webkit-backdrop-filter: blur(16px) saturate(118%) brightness(1.04);
-    border: 1px solid rgba(255, 255, 255, 0.10);
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.22),
-      inset 0 -1px 0 rgba(255, 255, 255, 0.05),
-      0 6px 18px rgba(3, 0, 18, 0.28);
-    transition: transform 0.18s ease, border-color 0.3s ease;
+    background: var(--surface-container-high);
+    transition: background-color 0.2s var(--ease-emphasized), transform 0.2s var(--ease-emphasized);
   }
   @media (hover: hover) {
-    .item:hover { transform: translateY(-1px); border-color: rgba(255, 255, 255, 0.18); }
+    .item:hover { background: var(--surface-container-highest); }
   }
-  .item::before { --sheen-color: rgba(255, 255, 255, 0.08); }
-  .item:nth-child(2n)::before { animation-delay: -4.6s; }
-  .item:nth-child(3n)::before { animation-delay: -9.3s; }
   .item .name {
     font-size: 0.9rem;
     font-weight: 600;
     min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    position: relative; z-index: 1;
+    white-space: normal;
+    word-break: break-word;
+    line-height: 1.5;
   }
-  .item .claim { position: relative; z-index: 1; }
 
-  /* 领取 = 紫色渐变胶囊按钮（金色只留给字标，避免全页三色打架） */
+  /* 领取 = M3 filled 胶囊按钮 */
   .claim {
     flex-shrink: 0;
     display: inline-block;
     text-align: center;
     text-decoration: none;
     font-size: 0.84rem;
-    font-weight: 700;
-    color: #fff;
-    background: linear-gradient(118deg, var(--violet-deep) 0%, var(--violet) 100%);
-    border-radius: 999px;
+    font-weight: 600;
+    color: var(--on-primary);
+    background: var(--primary);
+    border-radius: var(--shape-full);
     padding: 9px 24px;
-    letter-spacing: 0.1em;
-    box-shadow: 0 6px 20px rgba(88, 60, 220, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.26);
-    transition: transform 0.14s ease, filter 0.2s ease;
+    letter-spacing: 0.08em;
+    box-shadow: var(--elev-1);
+    transition: transform 0.14s var(--ease-emphasized), filter 0.2s ease;
   }
   .claim:hover { filter: brightness(1.08); }
   .claim:active { transform: scale(0.95); }
@@ -315,8 +159,11 @@
   /* 下载渠道（GitHub 官方 + 网盘） */
   .dl {
     margin-top: 16px;
-    border-radius: 16px;
-    padding: 16px 18px;
+    border-radius: var(--shape-xl);
+    padding: 18px 20px;
+    background: var(--surface-container);
+    border: 1px solid var(--outline-variant);
+    box-shadow: var(--elev-1);
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -324,44 +171,43 @@
     flex-wrap: wrap;
   }
   .dl-txt { min-width: 0; }
-  .dl-txt strong { display: block; font-size: 0.88rem; font-weight: 700; }
-  .dl-txt span { display: block; font-size: 0.76rem; color: var(--muted); margin-top: 3px; line-height: 1.7; }
+  .dl-txt strong { display: block; font-size: 0.9rem; font-weight: 700; }
+  .dl-txt span { display: block; font-size: 0.76rem; color: var(--on-surface-variant); margin-top: 3px; line-height: 1.7; }
   .dl-act { display: flex; gap: 10px; flex-shrink: 0; }
   .dl-btn {
     display: inline-block;
     text-decoration: none;
     font-size: 0.8rem;
-    font-weight: 700;
-    color: var(--text);
+    font-weight: 600;
+    color: var(--on-surface);
     padding: 9px 18px;
-    border-radius: 999px;
-    background: linear-gradient(158deg, rgba(255, 255, 255, 0.10), rgba(255, 255, 255, 0.035));
-    border: 1px solid rgba(255, 255, 255, 0.16);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24), 0 4px 14px rgba(3, 0, 18, 0.30);
-    transition: transform 0.14s ease, filter 0.2s ease;
+    border-radius: var(--shape-full);
+    background: transparent;
+    box-shadow: inset 0 0 0 1px var(--outline-variant);
+    transition: transform 0.14s var(--ease-emphasized), background-color 0.2s ease;
   }
-  .dl-btn:hover { filter: brightness(1.12); }
+  .dl-btn:hover { background: rgba(255, 255, 255, 0.08); }
   .dl-btn:active { transform: scale(0.96); }
   .dl-btn.primary {
-    color: #fff;
-    background: linear-gradient(118deg, var(--violet-deep) 0%, var(--violet) 100%);
-    border-color: rgba(160, 135, 255, 0.50);
-    box-shadow: 0 6px 20px rgba(88, 60, 220, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.26);
+    color: var(--on-primary);
+    background: var(--primary);
+    box-shadow: var(--elev-1);
   }
+  .dl-btn.primary:hover { filter: brightness(1.08); background: var(--primary); }
 
   footer {
     margin-top: 22px;
     text-align: center;
-    color: var(--muted);
+    color: var(--on-surface-variant);
     font-size: 0.78rem;
     line-height: 2;
     position: relative; z-index: 1;
   }
-  footer a { color: #b9a9ff; text-decoration: none; }
-  footer a:hover { color: var(--text); text-decoration: underline; }
+  footer a { color: var(--on-surface); text-decoration: none; }
+  footer a:hover { text-decoration: underline; }
 
   a:focus-visible, .dl-btn:focus-visible, .claim:focus-visible {
-    outline: 2px solid rgba(170, 148, 255, 0.85);
+    outline: 2px solid var(--primary);
     outline-offset: 3px;
   }
 
@@ -373,36 +219,26 @@
     .dl-btn { flex: 1; text-align: center; }
   }
 
-  /* 系统级"减少动效"：全部动态层静止（光泽带停半程，光斑/锥转消失，指针光斑不淡入） */
+  /* 系统级"减少动效"：加载指示器静止 */
   @media (prefers-reduced-motion: reduce) {
-    .bg-conic { animation: none; }
-    .bg-aurora { animation: none; }
-    .bg-blob { animation: none; }
-    .glass::before { animation: none; transform: translateX(0) skewX(-14deg); }
-    .glass::after { transition: none; }
-    .drop { animation: none; }
-    .item:hover { transform: none; }
+    .claim, .dl-btn, .item { transition: none; }
   }
 </style>
 </head>
 <body>
 
-<!-- 背景流动层：单色相锥形缓转 + 柔光带 + 两光斑 + 细噪点防色带（纯装饰） -->
-<div class="bg-conic" aria-hidden="true"></div>
-<div class="bg-aurora" aria-hidden="true"></div>
-<div class="bg-blob b1" aria-hidden="true"></div>
-<div class="bg-blob b2" aria-hidden="true"></div>
-<div class="bg-grain" aria-hidden="true"></div>
-
 <main>
   <div class="head">
-    <div class="logo">Pointers-<b>BOX</b></div>
+    <img class="mark" alt="Pointers-BOX" width="48" height="48" draggable="false" src="data:image/png;base64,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">
+    <div class="brand">Pointers-BOX</div>
     <span class="tag">分享端</span>
   </div>
 
-  <div class="card glass">
+  <section class="card" aria-live="polite">
     <div class="state" id="state">
-      <div class="loader" aria-hidden="true"><div class="drop"></div></div>
+      <svg class="loader" viewBox="0 0 100 100" aria-hidden="true">
+        <path id="loaderPath" d=""></path>
+      </svg>
       <p>正在加载资源信息…</p>
     </div>
     <div id="detail" hidden>
@@ -413,9 +249,9 @@
       <div class="items-title" id="items-title"></div>
       <div id="items"></div>
     </div>
-  </div>
+  </section>
 
-  <div class="dl glass">
+  <section class="dl">
     <div class="dl-txt">
       <strong>想要更顺手地浏览与领取平台资源</strong>
       <span>安装 Pointers-BOX 应用，完全免费；桌面版支持图片头像，手机端账号通用</span>
@@ -424,7 +260,7 @@
       <a class="dl-btn" href="https://github.com/PointersMZX/Pointers-BOX/releases" target="_blank" rel="noopener">GitHub 下载</a>
       <a class="dl-btn primary" href="https://share.feijipan.com/s/2qzZO6qy" target="_blank" rel="noopener">网盘下载</a>
     </div>
-  </div>
+  </section>
 
   <footer>
     网盘渠道：小飞机云盘（国内可直连）<br>
@@ -433,36 +269,113 @@
 </main>
 
 <script>
-/* 指针液体跟随（v2.5.0 客户端同源）：rAF 每帧把指针目标值以 lerp 0.08 平滑写入 --mx/--my，
-   玻璃光斑随之水感游走；触屏无 hover 恒 0、系统"减少动效"不启动、切后台暂停。 */
+/* M3E 加载指示器（形状变形 + 双重旋转；移植自 m3e-canvas lib/shapes.ts）。
+   4 个官方形状循环：SOFT_BURST → COOKIE_9 → PENTAGON → PILL。 */
 (function () {
   'use strict'
-  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
-  if (!window.matchMedia('(hover: hover) and (pointer: fine)').matches) return
-  var cur = { x: 0, y: 0 }
-  var target = { x: 0, y: 0 }
-  var raf = 0
-  var root = document.documentElement
-  window.addEventListener('pointermove', function (e) {
-    target.x = (e.clientX / window.innerWidth) * 2 - 1
-    target.y = (e.clientY / window.innerHeight) * 2 - 1
-  }, { passive: true })
-  function loop() {
-    cur.x += (target.x - cur.x) * 0.08
-    cur.y += (target.y - cur.y) * 0.08
-    root.style.setProperty('--mx', cur.x.toFixed(4))
-    root.style.setProperty('--my', cur.y.toFixed(4))
-    raf = requestAnimationFrame(loop)
-  }
-  document.addEventListener('visibilitychange', function () {
-    if (document.hidden) {
-      if (raf) cancelAnimationFrame(raf)
-      raf = 0
-    } else if (!raf) {
-      raf = requestAnimationFrame(loop)
+  var pathEl = document.getElementById('loaderPath')
+  var svgEl = pathEl && pathEl.ownerSVGElement
+  if (!pathEl || !svgEl) return
+
+  var DEFS = [
+    { vb: 144, d: 'M65.3162 3.5567C68.3922 -1.18556 75.6078 -1.18557 78.6837 3.55669L86.0569 14.9241C88.0791 18.0418 92.1588 19.3094 95.7112 17.9237L108.664 12.8715C114.067 10.7638 119.905 14.8195 119.478 20.3849L118.456 33.7255C118.175 37.3845 120.697 40.7029 124.422 41.5786L138.007 44.7714C143.674 46.1033 145.903 52.6655 142.137 56.9283L133.11 67.1465C130.634 69.9491 130.634 74.0509 133.11 76.8535L142.137 87.0716C145.903 91.3345 143.674 97.8967 138.007 99.2286L124.422 102.421C120.697 103.297 118.175 106.616 118.456 110.274L119.478 123.615C119.905 129.181 114.067 133.236 108.664 131.129L95.7112 126.076C92.1588 124.691 88.0791 125.958 86.0569 129.076L78.6838 140.443C75.6078 145.186 68.3922 145.186 65.3162 140.443L57.9431 129.076C55.9208 125.958 51.8412 124.691 48.2888 126.076L35.3365 131.129C29.933 133.236 24.0954 129.181 24.5219 123.615L25.5442 110.274C25.8246 106.616 23.3033 103.297 19.5775 102.421L5.99339 99.2286C0.326335 97.8967 -1.90342 91.3345 1.86259 87.0717L10.8899 76.8535C13.3658 74.0509 13.3658 69.9491 10.8899 67.1465L1.8626 56.9283C-1.90341 52.6655 0.326326 46.1033 5.99338 44.7714L19.5775 41.5786C23.3033 40.7029 25.8246 37.3845 25.5442 33.7255L24.5219 20.3849C24.0954 14.8195 29.933 10.7638 35.3364 12.8715L48.2888 17.9237C51.8412 19.3094 55.9208 18.0418 57.9431 14.9241L65.3162 3.5567Z' },
+    { vb: 144, d: 'M56.3679 6.02002C57.1442 5.3783 57.5324 5.05744 57.8867 4.78656C66.2354 -1.59552 77.7646 -1.59552 86.1133 4.78656C86.4676 5.05744 86.8558 5.3783 87.6321 6.02002C87.9786 6.30648 88.1519 6.44971 88.3233 6.58606C92.2522 9.71203 97.0693 11.4835 102.068 11.6405C102.286 11.6473 102.51 11.6501 102.957 11.6558C103.96 11.6684 104.462 11.6747 104.906 11.6973C115.361 12.2303 124.193 19.7179 126.528 30.0289C126.627 30.4666 126.721 30.9644 126.907 31.9602C126.99 32.4047 127.032 32.627 127.076 32.8427C128.097 37.789 130.661 42.2744 134.39 45.6409C134.552 45.7878 134.722 45.9353 135.062 46.2304C135.822 46.8914 136.202 47.2219 136.528 47.5275C144.198 54.7262 146.2 66.1979 141.429 75.6132C141.227 76.0128 140.981 76.4547 140.49 77.3386C140.271 77.7332 140.162 77.9304 140.059 78.1246C137.694 82.5768 136.804 87.6775 137.519 92.6782C137.55 92.8964 137.586 93.1196 137.658 93.5661C137.82 94.5662 137.901 95.0663 137.956 95.5117C139.252 106.008 133.488 116.096 123.843 120.21C123.434 120.385 122.965 120.564 122.026 120.922C121.608 121.082 121.398 121.162 121.196 121.244C116.552 123.119 112.625 126.448 109.991 130.743C109.876 130.93 109.762 131.125 109.533 131.514C109.021 132.385 108.765 132.821 108.523 133.198C102.839 142.08 92.0048 146.064 81.9992 142.952C81.5745 142.82 81.1011 142.652 80.1544 142.318C79.7318 142.168 79.5205 142.094 79.3133 142.025C74.5631 140.445 69.4369 140.445 64.6867 142.025C64.4795 142.094 64.2682 142.168 63.8456 142.318C62.8989 142.652 62.4255 142.82 62.0008 142.952C51.9952 146.064 41.1613 142.08 35.4766 133.198C35.2353 132.821 34.9791 132.385 34.4669 131.514C34.2382 131.125 34.1239 130.93 34.009 130.743C31.3752 126.448 27.4482 123.119 22.8044 121.244C22.6018 121.162 22.3924 121.082 21.9736 120.922C21.0354 120.564 20.5663 120.385 20.1569 120.21C10.5122 116.096 4.74763 106.008 6.04367 95.5117C6.09868 95.0663 6.17963 94.5662 6.34151 93.5661C6.41377 93.1196 6.4499 92.8964 6.48109 92.6783C7.19603 87.6775 6.30587 82.5768 3.94121 78.1246C3.83807 77.9304 3.72855 77.7334 3.50951 77.3386C3.01883 76.4547 2.77349 76.0128 2.57099 75.6132C-2.19995 66.1979 -0.197931 54.7262 7.47248 47.5275C7.79804 47.2219 8.17819 46.8914 8.93848 46.2304C9.27787 45.9353 9.44757 45.7878 9.61023 45.6409C13.3394 42.2744 15.9025 37.789 16.9235 32.8427C16.9681 32.627 17.0097 32.4046 17.0929 31.9602C17.2793 30.9644 17.3725 30.4666 17.4717 30.0289C19.8069 19.7179 28.6387 12.2303 39.0944 11.6973C39.5382 11.6747 40.0397 11.6684 41.0426 11.6558C41.4903 11.6501 41.7142 11.6473 41.9322 11.6405C46.9307 11.4835 51.7478 9.71203 55.6767 6.58606C55.8481 6.44971 56.0214 6.30648 56.3679 6.02002Z' },
+    { vb: 144, d: 'M49.3332 10.9681C56.3577 5.53061 59.8699 2.81189 63.6224 1.46315C69.0501 -0.487717 74.9499 -0.487717 80.3776 1.46315C84.1301 2.81189 87.6423 5.53062 94.6668 10.9681L110.03 22.8606L125.386 34.0038C132.67 39.2902 136.313 41.9334 138.747 45.2576C142.27 50.0661 144.119 55.9761 143.994 62.0207C143.907 66.1996 142.46 70.5678 139.564 79.3044L133.535 97.4958L127.969 116.136C125.358 124.884 124.052 129.258 121.769 132.66C118.466 137.581 113.667 141.201 108.144 142.936C104.327 144.135 99.9259 144.065 91.1241 143.926L72 143.623L52.8759 143.926C44.0741 144.065 39.6732 144.135 35.8555 142.936C30.3334 141.201 25.5338 137.581 22.2314 132.66C19.9483 129.258 18.6425 124.884 16.0307 116.136L10.4655 97.4958L4.43609 79.3044C1.54044 70.5678 0.0926215 66.1996 0.00597479 62.0207C-0.119358 55.9761 1.73035 50.0661 5.2525 45.2576C7.68747 41.9334 11.3298 39.2902 18.6143 34.0038L33.9696 22.8606L49.3332 10.9681Z' },
+    { vb: 144, d: 'M40.4355 21.4968C63.0979 -1.16559 99.8408 -1.16559 122.503 21.4968C145.166 44.1592 145.166 80.9021 122.503 103.565L103.565 122.503C80.9021 145.166 44.1592 145.166 21.4968 122.503C-1.16559 99.8408 -1.1656 63.0979 21.4968 40.4355L40.4355 21.4968Z' }
+  ]
+  var N = 180, SP = 14
+
+  function sampleCubic(p0, p1, p2, p3, steps) {
+    var out = []
+    for (var i = 1; i <= steps; i++) {
+      var t = i / steps, u = 1 - t
+      out.push([u*u*u*p0[0] + 3*u*u*t*p1[0] + 3*u*t*t*p2[0] + t*t*t*p3[0], u*u*u*p0[1] + 3*u*u*t*p1[1] + 3*u*t*t*p2[1] + t*t*t*p3[1]])
     }
-  })
-  raf = requestAnimationFrame(loop)
+    return out
+  }
+  function pathToPoints(d) {
+    var pts = [], cx = 0, cy = 0, re = /([MCLZmclz])([^MCLZmclz]*)/g, m
+    while ((m = re.exec(d)) !== null) {
+      var args = (m[2] || '').trim().match(/-?\d+\.?\d*(?:e[+-]?\d+)?/g) || []
+      args = args.map(Number)
+      if (m[1] === 'M') { cx = args[0]; cy = args[1]; pts.push([cx, cy]) }
+      else if (m[1] === 'L') { for (var i = 0; i < args.length; i += 2) { cx = args[i]; cy = args[i+1]; pts.push([cx, cy]) } }
+      else if (m[1] === 'C') {
+        for (var j = 0; j < args.length; j += 6) {
+          var p3 = [args[j+4], args[j+5]]
+          pts = pts.concat(sampleCubic([cx, cy], [args[j], args[j+1]], [args[j+2], args[j+3]], p3, SP))
+          cx = p3[0]; cy = p3[1]
+        }
+      }
+    }
+    return pts
+  }
+  function normalize(pts, vb) {
+    var h = vb / 2, c = pts.map(function (p) { return [(p[0]-h)/h, (p[1]-h)/h] })
+    var x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity
+    c.forEach(function (p) { if (p[0]<x0) x0=p[0]; if (p[0]>x1) x1=p[0]; if (p[1]<y0) y0=p[1]; if (p[1]>y1) y1=p[1] })
+    var s = Math.min(2/(x1-x0), 2/(y1-y0)), ox = (x0+x1)/2, oy = (y0+y1)/2
+    return c.map(function (p) { return [(p[0]-ox)*s, (p[1]-oy)*s] })
+  }
+  function resample(pts, n) {
+    var all = pts.concat([pts[0]]), arc = [0]
+    for (var i = 1; i < all.length; i++) arc.push(arc[i-1] + Math.hypot(all[i][0]-all[i-1][0], all[i][1]-all[i-1][1]))
+    var total = arc[arc.length-1], out = []
+    for (var k = 0; k < n; k++) {
+      var target = k / n * total, j = 1
+      while (j < arc.length - 1 && arc[j] < target) j++
+      var t = arc[j] > arc[j-1] ? (target - arc[j-1]) / (arc[j] - arc[j-1]) : 0
+      out.push([all[j-1][0] + t*(all[j][0]-all[j-1][0]), all[j-1][1] + t*(all[j][1]-all[j-1][1])])
+    }
+    return out
+  }
+  var shapes = DEFS.map(function (def) { return resample(normalize(pathToPoints(def.d), def.vb), N) })
+
+  function morphPath(fraction) {
+    var count = shapes.length
+    var idx = Math.floor(fraction)
+    var from = ((idx % count) + count) % count
+    var to = (from + 1) % count
+    var t = Math.max(0, Math.min(1, fraction - idx))
+    var a = shapes[from], b = shapes[to]
+    var d = ''
+    for (var i = 0; i < a.length; i++) {
+      var x = (50 + (a[i][0] + (b[i][0]-a[i][0]) * t) * 50).toFixed(2)
+      var y = (50 + (a[i][1] + (b[i][1]-a[i][1]) * t) * 50).toFixed(2)
+      d += (i === 0 ? 'M' : 'L') + x + ' ' + y
+    }
+    return d + 'Z'
+  }
+
+  var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  if (reduced) {
+    pathEl.setAttribute('d', morphPath(0))
+    return
+  }
+  var PER = 650, elapsed = 0, last = 0, prevCycle = 0, morphTarget = 1
+  var k = 200, c = 0.6 * 2 * Math.sqrt(k), pos = 0, vel = 0, target = 1
+  function springStep(dt) {
+    var sub = dt / 12
+    for (var i = 0; i < 12; i++) { var acc = -k*(pos-target) - c*vel; vel += acc*sub; pos += vel*sub }
+  }
+  function loop(ts) {
+    if (last === 0) last = ts
+    var dt = Math.min((ts - last) / 1000, 0.1)
+    last = ts
+    if (dt > 0) {
+      elapsed += dt * 1000
+      var cycle = Math.floor(elapsed / PER)
+      if (cycle > prevCycle) { morphTarget += cycle - prevCycle; target = morphTarget; prevCycle = cycle }
+      var frac = (elapsed % PER) / PER
+      springStep(dt)
+      var base = morphTarget - 1, perShape = pos - base
+      var rot = ((50 + 90) * base + 50 * frac + 90 * perShape) % 360
+      pathEl.setAttribute('d', morphPath(pos))
+      svgEl.style.transform = 'rotate(' + rot.toFixed(2) + 'deg)'
+    }
+    requestAnimationFrame(loop)
+  }
+  requestAnimationFrame(loop)
 })()
 </script>
 
@@ -572,7 +485,7 @@
     var box = document.getElementById('items')
     shares.forEach(function (s) {
       var row = document.createElement('div')
-      row.className = 'item glass'
+      row.className = 'item'
       var name = document.createElement('div')
       name.className = 'name'
       name.textContent = s.name

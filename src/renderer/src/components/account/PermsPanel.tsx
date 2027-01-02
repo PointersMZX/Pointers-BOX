@@ -1,11 +1,10 @@
-// 激活权限面板（v2.7.0，规范 §8.4/§8.7）：
+// 激活权限面板（v2.8.0 M3E，规范 §8.4/§8.7）：
 // 四权限从高到低列出（开发者模式 / Alpha / VIP / Beta）。
 // 每行：权限名 + 激活控件（按钮/输入框）+ 状态 + 勾选标记（已激活打勾）。
 // dev：两步弹窗；alpha/beta：密码输入 + 激活/重新激活；vip：对照名单或邮件申请。
-// 首启引导（showMailto）在 VIP 未命中时额外给出 mailto 申请链接（一次性激活流程）。
-// 首启引导（forced）内 dev 弹窗点遮罩不关闭。
-import { Box, Button, Flex, Input, Text } from '@chakra-ui/react'
+import { useToast } from '@chakra-ui/react'
 import { useState } from 'react'
+import { FiCheck } from 'react-icons/fi'
 import {
   PERM_LABEL,
   PERM_ORDER,
@@ -15,8 +14,9 @@ import {
   type PermLevel
 } from '../../../../shared/account'
 import { useAccountStore } from '../../store/accountStore'
-import { useToast } from '@chakra-ui/react'
 import DevActivationModal from '../DevActivationModal'
+import M3Button from '../m3/M3Button'
+import M3TextField from '../m3/M3TextField'
 
 interface Props {
   account: Account | null
@@ -78,15 +78,13 @@ export default function PermsPanel({ account, showMailto = false, forced = false
         <Row key={level} label={label}>
           {account.perms.dev ? (
             <>
-              <Text fontSize="sm" color="ptextmuted" flex="1">
-                已激活
-              </Text>
+              <span style={{ fontSize: '13px', color: 'var(--on-surface-variant)', flex: 1 }}>已激活</span>
               <Check />
             </>
           ) : (
-            <Button size="sm" variant="outline" borderColor="pborder" color="pprimary" onClick={() => setDevOpen(true)}>
+            <M3Button size="xs" variant="outlined" onClick={() => setDevOpen(true)}>
               激活
-            </Button>
+            </M3Button>
           )}
         </Row>
       )
@@ -97,32 +95,29 @@ export default function PermsPanel({ account, showMailto = false, forced = false
         <Row key={level} label={label}>
           {info.live ? (
             <>
-              <Text fontSize="sm" color="ptextmuted" flex="1">
+              <span style={{ fontSize: '13px', color: 'var(--on-surface-variant)', flex: 1 }}>
                 已激活（{info.daysLeft} 天有效）
-              </Text>
+              </span>
               <Check />
             </>
           ) : (
             <>
-              <Input
+              <M3TextField
                 size="sm"
-                flex="1"
-                maxW="150px"
                 value={codes[level] ?? ''}
+                onChange={(v) => setCodes((c) => ({ ...c, [level]: v }))}
+                ariaLabel={`${label} 激活密码`}
                 placeholder={info.expired ? '输入当期激活密码' : '输入激活密码'}
-                onChange={(e) => setCodes((c) => ({ ...c, [level]: e.target.value }))}
+                style={{ flex: 1, minWidth: '120px', maxWidth: '180px' }}
               />
-              <Button
-                size="sm"
-                colorScheme="brand"
-                isLoading={busy}
-                onClick={() => void doActivate(level)}
-              >
+              <M3Button size="xs" variant="filled" disabled={busy} onClick={() => void doActivate(level)}>
                 {info.expired ? '重新激活' : '激活'}
-              </Button>
+              </M3Button>
             </>
           )}
-          {info.expired && <Text fontSize="xs" color="var(--error)" flex="1">已到期，请重新激活</Text>}
+          {info.expired && (
+            <span style={{ fontSize: '12px', color: 'var(--error)', flex: 1 }}>已到期，请重新激活</span>
+          )}
         </Row>
       )
     }
@@ -132,19 +127,17 @@ export default function PermsPanel({ account, showMailto = false, forced = false
       <Row key={level} label={label}>
         {account.perms.vip ? (
           <>
-            <Text fontSize="sm" color="ptextmuted" flex="1">
-              已在 VIP 名单
-            </Text>
+            <span style={{ fontSize: '13px', color: 'var(--on-surface-variant)', flex: 1 }}>已在 VIP 名单</span>
             <Check />
           </>
         ) : (
           <>
-            <Button size="sm" variant="outline" borderColor="pborder" color="pprimary" isLoading={busy} onClick={() => void doMatch()}>
+            <M3Button size="xs" variant="outlined" disabled={busy} onClick={() => void doMatch()}>
               对照名单
-            </Button>
-            <Text fontSize="xs" color="ptextmuted" flex="1">
+            </M3Button>
+            <span style={{ fontSize: '12px', color: 'var(--on-surface-variant)', flex: 1 }}>
               未在名单（满群 21 天活跃，每月 10 位轮换）
-            </Text>
+            </span>
             {showMailto && (
               <a
                 href={`mailto:${VIP_APPLY_EMAIL}?subject=${encodeURIComponent('VIP 申请 - ' + account.account)}&body=${encodeURIComponent('账号：' + account.account + '\n申请 VIP 名额。')}`}
@@ -160,10 +153,8 @@ export default function PermsPanel({ account, showMailto = false, forced = false
   }
 
   return (
-    <Box w="100%">
-      <Flex direction="column" gap="10px">
-        {PERM_ORDER.map(renderRow)}
-      </Flex>
+    <div style={{ width: '100%' }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>{PERM_ORDER.map(renderRow)}</div>
       <DevActivationModal
         open={devOpen}
         forced={forced}
@@ -173,32 +164,35 @@ export default function PermsPanel({ account, showMailto = false, forced = false
           onChanged?.()
         }}
       />
-    </Box>
+    </div>
   )
 }
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <Flex
-      align="center"
-      gap="10px"
-      bg="var(--surface-high)"
-      border="1px solid var(--outline-variant)"
-      borderRadius="var(--shape-md)"
-      padding="10px 14px"
+    <div
+      style={{
+        display: 'flex',
+        alignItems: 'center',
+        gap: '10px',
+        flexWrap: 'wrap',
+        background: 'var(--surface-container-high)',
+        borderRadius: 'var(--shape-md)',
+        padding: '10px 14px'
+      }}
     >
-      <Text w="96px" flexShrink={0} fontSize="sm" fontWeight={600} color="ptext">
+      <span style={{ width: '96px', flexShrink: 0, fontSize: '13px', fontWeight: 600, color: 'var(--on-surface)' }}>
         {label}
-      </Text>
+      </span>
       {children}
-    </Flex>
+    </div>
   )
 }
 
 function Check() {
   return (
-    <Text fontSize="md" fontWeight={700} color="var(--primary)" flexShrink={0}>
-      ✓
-    </Text>
+    <span style={{ display: 'inline-flex', color: 'var(--primary)', flexShrink: 0 }}>
+      <FiCheck size={18} strokeWidth={2.5} />
+    </span>
   )
 }

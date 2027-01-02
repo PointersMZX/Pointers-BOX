@@ -1,11 +1,13 @@
-// 设置 → 权限子页（v2.7.0，规范 §8.7）：
+// 设置 → 权限子页（v2.8.0 M3E，规范 §8.7）：
 // 当前状态徽章预览 + 各权限行（同激活面板）+ dev 可手动关闭。
 // VIP 行：未激活时「对照名单」，命中后「已在 VIP 名单」。
-import { Box, Button, Flex, Heading, Text, useToast } from '@chakra-ui/react'
-import { FiArrowLeft } from 'react-icons/fi'
+import { useToast } from '@chakra-ui/react'
 import { useAccountStore } from '../../store/accountStore'
 import PermsPanel from './PermsPanel'
 import { BadgeRow } from './Badge'
+import M3Button from '../m3/M3Button'
+import M3Card from '../m3/M3Card'
+import M3TopBar from '../m3/M3TopBar'
 
 export default function PermsPage({ onBack }: { onBack: () => void }) {
   const current = useAccountStore((s) => s.current)
@@ -22,37 +24,48 @@ export default function PermsPage({ onBack }: { onBack: () => void }) {
 
   if (!current) {
     return (
-      <Box p={6} maxW="820px">
-        <Flex align="center" gap={3} mb={5}>
-          <Button size="sm" leftIcon={<FiArrowLeft />} variant="outline" borderColor="pborder" color="ptext" onClick={onBack}>返回设置</Button>
-          <Heading size="md" color="ptext">权限</Heading>
-        </Flex>
-        <Text color="ptextmuted">未登录，登录后可查看与激活权限。</Text>
-      </Box>
+      <div style={{ padding: '0 0 24px', maxWidth: '820px' }}>
+        <M3TopBar title="权限" onBack={onBack} backLabel="返回设置" />
+        <p style={{ margin: 0, fontSize: '14px', color: 'var(--on-surface-variant)' }}>
+          未登录，登录后可查看与激活权限。
+        </p>
+      </div>
     )
   }
 
   return (
-    <Box p={6} maxW="820px">
-      <Flex align="center" gap={3} mb={5}>
-        <Button size="sm" leftIcon={<FiArrowLeft />} variant="outline" borderColor="pborder" color="ptext" onClick={onBack}>返回设置</Button>
-        <Heading size="md" color="ptext">权限</Heading>
-      </Flex>
+    <div style={{ paddingBottom: '24px', maxWidth: '820px' }}>
+      <M3TopBar title="权限" onBack={onBack} backLabel="返回设置" mb={16} />
 
-      <Flex align="center" gap={2} mb={4}>
-        <Text fontSize="sm" color="pprimary" fontWeight={600}>当前状态</Text>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '16px', flexWrap: 'wrap' }}>
+        <span style={{ fontSize: '13px', color: 'var(--primary)', fontWeight: 600 }}>当前状态</span>
         <BadgeRow labels={badges} />
-        {badges.length === 0 && <Text fontSize="xs" color="ptextmuted">暂无权限</Text>}
-      </Flex>
+        {badges.length === 0 && <span style={{ fontSize: '12px', color: 'var(--on-surface-variant)' }}>暂无权限</span>}
+      </div>
 
       <PermsPanel account={current} />
 
       {devLive && (
-        <Flex align="center" justify="space-between" mt={4} p={4} borderRadius="var(--shape-md)" border="1px solid var(--outline-variant)" bg="var(--surface-high)">
-          <Text fontSize="sm" color="ptextmuted">开发者模式（Root）已激活，可手动关闭</Text>
-          <Button size="sm" variant="outline" borderColor="pborder" color="red.300" onClick={closeDev}>关闭开发者模式</Button>
-        </Flex>
+        <M3Card
+          variant="filled"
+          padding="14px 16px"
+          style={{
+            marginTop: '16px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '12px',
+            flexWrap: 'wrap'
+          }}
+        >
+          <span style={{ fontSize: '13px', color: 'var(--on-surface-variant)' }}>
+            开发者模式（Root）已激活，可手动关闭
+          </span>
+          <M3Button size="xs" variant="outlined" onClick={closeDev} style={{ color: 'var(--error)', boxShadow: 'inset 0 0 0 1px var(--outline-variant)' }}>
+            关闭开发者模式
+          </M3Button>
+        </M3Card>
       )}
-    </Box>
+    </div>
   )
 }

@@ -1,4 +1,4 @@
-import { Box, Text, VStack } from '@chakra-ui/react'
+// M3E 空状态（v2.8.0）：64px primaryContainer 圆形图标 + 标题 + 说明 + 可选操作。
 import type { ReactNode } from 'react'
 
 interface Props {
@@ -8,35 +8,43 @@ interface Props {
   action?: ReactNode
 }
 
-// 全局空状态提示（PRD 7.1/7.2 空状态验收项）；v2.3.0 图标升级为玻璃圆底 + 强调色
 export default function EmptyState({ icon, title, description, action }: Props) {
   return (
-    <VStack spacing={4} py={24}>
+    <div
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        gap: '14px',
+        padding: '80px 16px',
+        textAlign: 'center'
+      }}
+    >
       {icon && (
-        <Box
-          as="span"
-          display="inline-flex"
-          alignItems="center"
-          justifyContent="center"
-          w="64px"
-          h="64px"
-          borderRadius="full"
-          color="var(--pbox-accent)"
-          fontSize="24px"
-          className="pbox-glass"
+        <span
+          aria-hidden
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            width: '64px',
+            height: '64px',
+            borderRadius: '999px',
+            background: 'var(--primary-container)',
+            color: 'var(--on-primary-container)',
+            fontSize: '24px'
+          }}
         >
           {icon}
-        </Box>
+        </span>
       )}
-      <Text fontSize="lg" fontWeight="semibold" color="ptext">
-        {title}
-      </Text>
+      <span style={{ fontSize: '18px', lineHeight: '24px', fontWeight: 600, color: 'var(--on-surface)' }}>{title}</span>
       {description && (
-        <Text fontSize="sm" color="ptextmuted" maxW="md" textAlign="center" opacity={0.8}>
+        <span style={{ fontSize: '13px', lineHeight: '20px', color: 'var(--on-surface-variant)', maxWidth: '420px' }}>
           {description}
-        </Text>
+        </span>
       )}
       {action}
-    </VStack>
+    </div>
   )
 }

@@ -1,21 +1,14 @@
-import {
-  Badge,
-  Box,
-  Flex,
-  HStack,
-  IconButton,
-  Text,
-  useToast,
-  VStack
-} from '@chakra-ui/react'
-import { AnimatePresence, motion } from 'framer-motion'
-import { useEffect, useRef, useState } from 'react'
+// 资源详情弹窗（v2.8.0 M3E 重写）：M3 对话框（28 圆角 + surfaceContainerHigh + 海拔 3）。
+// 内容：编号/分类芯片 + 名称 + 日期 + 简介 + 每一个分享项的名称与「领取」跳转入口 + 「分享此资源」。
+// 分享项不明文展示链接（只有领取跳转入口）；平台绑定分享复制分享页链接，接收方回平台领取。
+import { useToast } from '@chakra-ui/react'
 import { FiExternalLink, FiShare2, FiX } from 'react-icons/fi'
 import type { Resource } from '../../../shared/types'
 import { getResourceShares } from '../../../shared/validate'
 import { openClaim, shareResource } from '../platform'
-import GlassButton from './GlassButton'
-import { SPRING } from '../theme/motion'
+import M3Button from './m3/M3Button'
+import M3Dialog from './m3/M3Dialog'
+import M3IconButton from './m3/M3IconButton'
 
 interface Props {
   resource: Resource | null
@@ -23,221 +16,181 @@ interface Props {
   onClose: () => void
 }
 
-/**
- * 资源详情弹窗（v2.1.0 克制版）：
- * 居中液态玻璃弹窗——0.96x 缩放 0.2s 平滑浮现（无过冲、无高光扩散）；
- * 点击遮罩 0.18s 平滑收束消失；内容滚动时弹窗外框不动。
- * 内容：资源序号/名称/介绍/分类/日期 + 每一个分享项的名称与「领取」跳转入口。
- * v2.4.0：分享项不再明文展示链接（只有领取跳转入口）；新增「分享此资源」——
- * 平台绑定分享（复制/拉起平台分享页链接，接收方回平台领取，拿不到资源真实链接）。
- */
 export default function ResourceDetailModal({ resource, isOpen, onClose }: Props) {
-  const [portalEl] = useState(() => (typeof document !== 'undefined' ? document.body : null))
   const toast = useToast()
-
-  // Escape 关闭（标准弹窗行为）
-  useEffect(() => {
-    if (!isOpen) return
-    const onKey = (e: KeyboardEvent): void => {
-      if (e.key === 'Escape') onClose()
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [isOpen, onClose])
-
-  if (!portalEl) return null
+  const shares = resource ? getResourceShares(resource) : []
 
   return (
-    <AnimatePresence>
-      {isOpen && resource && (
-        <motion.div
-          key="pbox-detail-overlay"
-          className="pbox-modal-overlay"
-          style={{
-            position: 'fixed',
-            inset: 0,
-            zIndex: 1400,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: '1rem'
-          }}
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0, transition: { duration: 0.28, ease: 'easeIn' } }}
-          onClick={onClose}
-          role="dialog"
-          aria-modal="true"
-          aria-label={`资源详情：${resource.name}`}
-        >
-          <motion.div
-            className="pbox-modal-panel"
+    <M3Dialog
+      open={isOpen && !!resource}
+      onClose={onClose}
+      ariaLabel={resource ? `资源详情：${resource.name}` : '资源详情'}
+      title={resource?.name}
+      headerExtra={
+        <M3IconButton ariaLabel="关闭详情" icon={<FiX size={18} />} size="m" onClick={onClose} />
+      }
+      maxW="560px"
+      maxH="84vh"
+      actions={
+        <M3Button variant="text" size="s" onClick={onClose}>
+          关闭
+        </M3Button>
+      }
+    >
+      {resource && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+          {/* 编号 / 分类 / 日期 */}
+          <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+            <span
+              style={{
+                padding: '0 10px',
+                height: '24px',
+                lineHeight: '24px',
+                borderRadius: '999px',
+                background: 'var(--secondary-container)',
+                color: 'var(--on-secondary-container)',
+                fontSize: '12px',
+                fontWeight: 600
+              }}
+            >
+              #{String(resource.id)}
+            </span>
+            <span
+              style={{
+                padding: '0 10px',
+                height: '24px',
+                lineHeight: '24px',
+                borderRadius: '999px',
+                background: 'var(--primary-container)',
+                color: 'var(--on-primary-container)',
+                fontSize: '12px',
+                fontWeight: 600
+              }}
+            >
+              {resource.category}
+            </span>
+            <span style={{ fontSize: '12px', color: 'var(--on-surface-variant)', display: 'inline-flex', gap: '10px', flexWrap: 'wrap' }}>
+              {resource.release_date && <span>发布：{resource.release_date}</span>}
+              {resource.last_modified && <span>更新：{resource.last_modified}</span>}
+            </span>
+          </div>
+
+          {/* 简介 */}
+          <p
             style={{
-              width: '100%',
-              maxWidth: '560px',
-              maxHeight: '84vh',
-              display: 'flex',
-              flexDirection: 'column'
+              margin: 0,
+              fontSize: '14px',
+              lineHeight: '1.85',
+              color: 'var(--on-surface-variant)',
+              whiteSpace: 'pre-wrap'
             }}
-            initial={{ scale: 0.9, opacity: 0, y: 16 }}
-            animate={{ scale: 1, opacity: 1, y: 0, transition: { ...SPRING.settle } }}
-            exit={{ scale: 0.96, opacity: 0, transition: { duration: 0.18, ease: 'easeIn' } }}
-            onClick={(e) => e.stopPropagation()}
           >
-            {/* 头部 */}
-            <Flex
-              position="relative"
-              zIndex={1}
-              align="flex-start"
-              justify="space-between"
-              gap={3}
-              px={6}
-              pt={6}
-              pb={4}
-            >
-              <VStack align="start" spacing={2} minW={0}>
-                <HStack spacing={2} flexWrap="wrap">
-                  <Badge
-                    borderRadius="full"
-                    px={2.5}
-                    py={0.5}
-                    fontSize="xs"
-                    bg="var(--pbox-nav-active, rgba(255,255,255,0.10))"
-                    color="ptext"
-                    borderWidth="1px"
-                    borderColor="var(--pbox-nav-active-ring, rgba(255,255,255,0.22))"
+            {resource.introduction || '暂无简介'}
+          </p>
+
+          <hr className="pbox-hairline" />
+
+          <div style={{ fontSize: '14px', fontWeight: 600, color: 'var(--on-surface)' }}>
+            分享项（{shares.length}）
+          </div>
+
+          {/* 分享项列表 */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+            {shares.map((share, i) => (
+              <div
+                key={`${share.url}-${i}`}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: '12px',
+                  padding: '12px 14px',
+                  borderRadius: 'var(--shape-md)',
+                  background: 'var(--surface-container-highest)'
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0, flex: 1 }}>
+                  <span
+                    style={{
+                      flexShrink: 0,
+                      width: '24px',
+                      height: '24px',
+                      borderRadius: '999px',
+                      background: 'var(--surface-container)',
+                      color: 'var(--on-surface-variant)',
+                      fontSize: '11px',
+                      fontWeight: 600,
+                      display: 'grid',
+                      placeItems: 'center'
+                    }}
                   >
-                    #{String(resource.id)}
-                  </Badge>
-                  <Badge
-                    borderRadius="full"
-                    px={2.5}
-                    py={0.5}
-                    fontSize="xs"
-                    colorScheme="gray"
-                    variant="subtle"
+                    {i + 1}
+                  </span>
+                  <span
+                    style={{
+                      fontSize: '14px',
+                      fontWeight: 600,
+                      color: 'var(--on-surface)',
+                      whiteSpace: 'normal',
+                      wordBreak: 'break-word'
+                    }}
                   >
-                    {resource.category}
-                  </Badge>
-                </HStack>
-                <Text fontWeight="bold" fontSize="xl" color="ptext" noOfLines={2}>
-                  {resource.name}
-                </Text>
-                <HStack spacing={3} fontSize="xs" color="ptextmuted" flexWrap="wrap">
-                  {resource.release_date && <Text as="span">发布：{resource.release_date}</Text>}
-                  {resource.last_modified && <Text as="span">更新：{resource.last_modified}</Text>}
-                </HStack>
-              </VStack>
-              <IconButton
-                aria-label="关闭详情"
-                icon={<FiX />}
-                size="sm"
-                variant="ghost"
-                color="ptextmuted"
-                onClick={onClose}
-                flexShrink={0}
-              />
-            </Flex>
-
-            {/* 内容区（可滚动，弹窗外框保持不动） */}
-            <Box
-              flex="1"
-              minH={0}
-              overflowY="auto"
-              px={6}
-              pb={6}
-              position="relative"
-              zIndex={1}
-            >
-              <Text fontSize="sm" color="ptextmuted" lineHeight="1.85" whiteSpace="pre-wrap" mb={4}>
-                {resource.introduction || '暂无简介'}
-              </Text>
-
-              <Box className="pbox-hairline" mb={4} />
-
-              <Text fontSize="sm" fontWeight="bold" mb={3} color="ptext">
-                分享项（{getResourceShares(resource).length}）
-              </Text>
-              <VStack align="stretch" spacing={3}>
-                {getResourceShares(resource).map((share, i) => (
-                  <Flex
-                    key={`${share.url}-${i}`}
-                    align="center"
-                    justify="space-between"
-                    gap={3}
-                    bg="pinput"
-                    borderWidth="1px"
-                    borderColor="pborder"
-                    borderRadius="xl"
-                    px={4}
-                    py={3}
-                    className="pbox-morph"
-                    transition="border-color .2s ease"
-                    _hover={{ borderColor: 'brand.400' }}
-                  >
-                    <Box minW={0} flex="1">
-                      {/* v2.4.0：分享项不再明文展示链接，仅保留「领取」跳转入口 */}
-                      <HStack spacing={2} mb={1}>
-                        <Badge borderRadius="full" fontSize="2xs" px={2} colorScheme="gray" variant="subtle">
-                          {i + 1}
-                        </Badge>
-                        <Text fontSize="sm" fontWeight="semibold" color="ptext" noOfLines={1}>
-                          {share.name}
-                        </Text>
-                      </HStack>
-                    </Box>
-                    <GlassButton
-                      size="sm"
-                      ariaLabel={`领取分享项：${share.name}`}
-                      onClick={() => {
-                        openClaim(share.url)
-                        onClose()
-                      }}
-                    >
-                      <FiExternalLink />
-                      领取
-                    </GlassButton>
-                  </Flex>
-                ))}
-              </VStack>
-
-              {/* v2.4.0 平台绑定分享：对方拿到的是平台分享页链接，回平台领取，拿不到资源真实链接 */}
-              <Box className="pbox-hairline" my={4} />
-              <Box>
-                <GlassButton
-                  variant="ghost"
-                  ariaLabel="分享此资源"
-                  title="复制平台分享链接发给朋友，对方打开后在平台上领取"
+                    {share.name}
+                  </span>
+                </div>
+                <M3Button
+                  size="xs"
+                  variant="filled"
+                  ariaLabel={`领取分享项：${share.name}`}
+                  leading={<FiExternalLink size={14} />}
                   onClick={() => {
-                    void shareResource(resource)
-                      .then((mode) => {
-                        if (mode === 'copied') {
-                          toast({
-                            title: '已复制，发给朋友后对方在平台上领取',
-                            status: 'success',
-                            duration: 3000,
-                            position: 'top'
-                          })
-                        }
-                      })
-                      .catch(() => {
-                        toast({
-                          title: '分享失败，请稍后再试',
-                          status: 'error',
-                          duration: 3000,
-                          position: 'top'
-                        })
-                      })
+                    openClaim(share.url)
+                    onClose()
                   }}
                 >
-                  <FiShare2 />
-                  分享此资源
-                </GlassButton>
-              </Box>
-            </Box>
-          </motion.div>
-        </motion.div>
+                  领取
+                </M3Button>
+              </div>
+            ))}
+          </div>
+
+          <hr className="pbox-hairline" />
+
+          {/* 平台绑定分享 */}
+          <div>
+            <M3Button
+              size="s"
+              variant="tonal"
+              ariaLabel="分享此资源"
+              title="复制平台分享链接发给朋友，对方打开后在平台上领取"
+              leading={<FiShare2 size={16} />}
+              onClick={() => {
+                void shareResource(resource)
+                  .then((mode) => {
+                    if (mode === 'copied') {
+                      toast({
+                        title: '已复制，发给朋友后对方在平台上领取',
+                        status: 'success',
+                        duration: 3000,
+                        position: 'top'
+                      })
+                    }
+                  })
+                  .catch(() => {
+                    toast({
+                      title: '分享失败，请稍后再试',
+                      status: 'error',
+                      duration: 3000,
+                      position: 'top'
+                    })
+                  })
+              }}
+            >
+              分享此资源
+            </M3Button>
+          </div>
+        </div>
       )}
-    </AnimatePresence>
+    </M3Dialog>
   )
 }
