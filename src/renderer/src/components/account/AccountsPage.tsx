@@ -160,7 +160,7 @@ export default function AccountsPage({ onBack }: { onBack: () => void }) {
   }
 
   return (
-    <div style={{ paddingBottom: '24px', maxWidth: '820px' }}>
+    <div style={{ paddingBottom: '24px' }}>
       <M3TopBar title="账号管理" onBack={onBack} backLabel="返回设置" mb={16} />
 
       {/* 账号列表 */}

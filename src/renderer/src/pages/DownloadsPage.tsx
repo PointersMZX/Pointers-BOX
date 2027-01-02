@@ -22,7 +22,7 @@ function TaskRow({ task, isAndroid }: { task: DownloadTask; isAndroid: boolean }
   const cancel = useDownloadStore((s) => s.cancel)
   return (
     <M3Card padding="16px">
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', marginBottom: '10px' }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', marginBottom: '10px', flexWrap: 'wrap' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
           {task.source === 'update' && (
             <span
@@ -129,7 +129,7 @@ export default function DownloadsPage() {
   }
 
   return (
-    <div style={{ padding: '4px 24px 24px', maxWidth: '900px' }}>
+    <div style={{ padding: '4px 24px 24px' }}>
       <M3TopBar title="下载管理" mb={16} />
 
       {/* 下载路径 */}

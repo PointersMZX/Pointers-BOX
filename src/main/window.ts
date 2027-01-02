@@ -123,8 +123,9 @@ export function createMainWindow(): BrowserWindow {
   const win = new BrowserWindow({
     width: 1280,
     height: 800,
-    minWidth: 1024,
-    minHeight: 700,
+    // v2.8.2：窗口可自由缩小（原先 1024×700 卡死）；<600px 宽时界面自动切紧凑布局（底部导航）
+    minWidth: 420,
+    minHeight: 480,
     show: false,
     autoHideMenuBar: true,
     title: 'Pointers-BOX',

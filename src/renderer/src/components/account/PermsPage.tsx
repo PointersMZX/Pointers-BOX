@@ -24,7 +24,7 @@ export default function PermsPage({ onBack }: { onBack: () => void }) {
 
   if (!current) {
     return (
-      <div style={{ padding: '0 0 24px', maxWidth: '820px' }}>
+      <div style={{ padding: '0 0 24px' }}>
         <M3TopBar title="权限" onBack={onBack} backLabel="返回设置" />
         <p style={{ margin: 0, fontSize: '14px', color: 'var(--on-surface-variant)' }}>
           未登录，登录后可查看与激活权限。
@@ -34,7 +34,7 @@ export default function PermsPage({ onBack }: { onBack: () => void }) {
   }
 
   return (
-    <div style={{ paddingBottom: '24px', maxWidth: '820px' }}>
+    <div style={{ paddingBottom: '24px' }}>
       <M3TopBar title="权限" onBack={onBack} backLabel="返回设置" mb={16} />
 
       <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '16px', flexWrap: 'wrap' }}>

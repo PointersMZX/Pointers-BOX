@@ -420,7 +420,7 @@ export default function SettingsPage() {
   if (logPage && versionLogs.length > 0) {
     const active = versionLogs[Math.min(logIndex, versionLogs.length - 1)]
     return (
-      <div style={{ padding: '4px 24px 24px', maxWidth: '980px' }}>
+      <div style={{ padding: '4px 24px 24px' }}>
         <M3TopBar title="版本日志" onBack={() => setLogPage(false)} backLabel="返回设置" mb={16} />
         <div className="pbox-log-wrap">
           {/* 窄屏：版本号横向芯片条 */}
@@ -536,7 +536,7 @@ export default function SettingsPage() {
   if (userPage === 'accounts') return <AccountsPage onBack={() => setUserPage(null)} />
 
   return (
-    <div style={{ padding: '4px 24px 24px', maxWidth: '860px' }}>
+    <div style={{ padding: '4px 24px 24px' }}>
       <M3TopBar title="设置" mb={16} />
 
       {/* 用户卡：三行纵向（用户名/徽章/状态），点击进入资料内页 */}
@@ -633,7 +633,7 @@ export default function SettingsPage() {
       {/* 检查更新 */}
       <Section title="更新检查">
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
             <span style={{ fontSize: '13px', color: 'var(--on-surface-variant)', whiteSpace: 'nowrap' }}>更新模式</span>
             <select
               className="m3-select"

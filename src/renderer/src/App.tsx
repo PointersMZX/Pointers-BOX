@@ -56,6 +56,16 @@ function ThemedShell() {
     typeof window !== 'undefined' &&
     (window as { __pboxHarmonyPc?: boolean }).__pboxHarmonyPc === true
   const isAndroid = isMobileLayout(platform, harmonyPc)
+  // v2.8.2：桌面窗口收窄到 M3E compact（<600px）时切换为移动布局（底栏导航、隐藏侧栏与状态栏），
+  // 窗口拉宽（≥600px）自动恢复侧栏布局
+  const [compactWidth, setCompactWidth] = useState(false)
+  useEffect(() => {
+    const sync = (): void => setCompactWidth(window.innerWidth <= 599)
+    sync()
+    window.addEventListener('resize', sync)
+    return () => window.removeEventListener('resize', sync)
+  }, [])
+  const mobileLayout = isAndroid || compactWidth
   const toast = useToast()
   const shownWarnings = useRef('')
   const shellRef = useRef<HTMLDivElement>(null)
@@ -197,8 +207,8 @@ function ThemedShell() {
       <Flex h="full" direction="column" overflow="hidden">
         <Flex flex="1" minH={0}>
           {/* v2.0.0：Android 手机端以底部导航栏替代侧边栏（竖屏/横屏均适配） */}
-          {!isAndroid && <Sidebar />}
-          <Box flex="1" minW={0} overflowY="auto" paddingBottom={isAndroid ? '84px' : 0}>
+          {!mobileLayout && <Sidebar />}
+          <Box flex="1" minW={0} overflowY="auto" paddingBottom={mobileLayout ? '84px' : 0}>
             {/* v2.3.0：页面切换柔和淡入（仅入场，无过冲；key 触发重挂载动画） */}
             <motion.div
               key={page}
@@ -210,11 +220,11 @@ function ThemedShell() {
             </motion.div>
           </Box>
         </Flex>
-        {/* 安卓端隐藏状态栏（底栏已占据底部空间） */}
-        {!isAndroid && <StatusBar />}
+        {/* 移动布局（安卓 / 窄窗口）隐藏状态栏（底栏已占据底部空间） */}
+        {!mobileLayout && <StatusBar />}
       </Flex>
       {/* v2.7.0：账号门期间不渲染底栏（否则底栏 z-index 1200 会盖在整屏登录页上，看起来还能点） */}
-      {isAndroid && phase === 'active' && <BottomNav />}
+      {mobileLayout && phase === 'active' && <BottomNav />}
       {/* v2.7.0：账号门（首启创建/登录/激活，整屏覆盖）+ 应用设置引导（账号门之后） */}
       {phase !== 'active' && <LoginPage />}
       {phase === 'active' && needAppSetup && (

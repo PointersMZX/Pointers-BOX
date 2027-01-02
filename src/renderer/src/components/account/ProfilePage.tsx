@@ -65,7 +65,7 @@ export default function ProfilePage({ onBack }: { onBack: () => void }) {
   }
 
   return (
-    <div style={{ paddingBottom: '24px', maxWidth: '820px' }}>
+    <div style={{ paddingBottom: '24px' }}>
       <M3TopBar title="个人资料" onBack={onBack} backLabel="返回设置" mb={16} />
 
       <M3Card padding="18px" style={{ marginBottom: '16px' }}>
