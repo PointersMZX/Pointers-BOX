@@ -28,6 +28,7 @@ import { isNewerVersion } from '../../../shared/semver'
 import { parseReleaseJson, pickNewestRelease, type ReleaseInfo } from '../../../shared/updates'
 import { UPDATE_CHANNEL_INFO } from '../../../shared/updateChannels'
 import { sanitizeUserLinks } from '../../../shared/userLinks'
+import { noRetryError, withRetry } from '../../../shared/retry'
 
 const CONFIG_KEY = 'app-config'
 const CACHE_KEY = 'data-cache'
@@ -58,12 +59,17 @@ function isAllowedKeyUrl(url: string): boolean {
 export async function androidFetchMuxed(url: string): Promise<{ text: string; ok: boolean }> {
   if (!isAllowedKeyUrl(url)) return { ok: false, text: '' }
   try {
-    const res = await CapacitorHttp.get({
-      url,
-      connectTimeout: FETCH_TIMEOUT,
-      readTimeout: FETCH_TIMEOUT,
-      responseType: 'text'
-    })
+    // v2.8.1：连接被重置时重试（服务器/移动网络会间歇性 ECONNRESET，无重试基本必败）
+    const res = await withRetry(
+      () =>
+        CapacitorHttp.get({
+          url,
+          connectTimeout: FETCH_TIMEOUT,
+          readTimeout: FETCH_TIMEOUT,
+          responseType: 'text'
+        }),
+      { tries: 3 }
+    )
     if (res.status < 200 || res.status >= 300) return { ok: false, text: '' }
     const data = typeof res.data === 'string' ? res.data : String(res.data ?? '')
     if (data.length > FETCH_MAX_BYTES) return { ok: false, text: '' }
@@ -75,16 +81,19 @@ export async function androidFetchMuxed(url: string): Promise<{ text: string; ok
 
 
 async function fetchLooseJson(url: string): Promise<unknown> {
-  const res = await CapacitorHttp.get({
-    url,
-    connectTimeout: 10_000,
-    readTimeout: 10_000
+  // v2.8.1：连接被重置时重试（服务器/移动网络会间歇性 ECONNRESET）；HTTP 非 2xx 不重试
+  return withRetry(async () => {
+    const res = await CapacitorHttp.get({
+      url,
+      connectTimeout: 10_000,
+      readTimeout: 10_000
+    })
+    if (res.status < 200 || res.status >= 300) throw noRetryError(`HTTP ${res.status}`)
+    // CapacitorHttp 可能已自动解析 JSON，也可能返回文本
+    // v2.4.0 MCX：.mcx 以纯文本（base64）回来时 openMuxed 自动识别/解密；服务器数据面只走 .mcx
+    if (typeof res.data === 'string') return parseLooseJson(openMuxed(res.data))
+    return res.data
   })
-  if (res.status < 200 || res.status >= 300) throw new Error(`HTTP ${res.status}`)
-  // CapacitorHttp 可能已自动解析 JSON，也可能返回文本
-  // v2.4.0 MCX：.mcx 以纯文本（base64）回来时 openMuxed 自动识别/解密；服务器数据面只走 .mcx
-  if (typeof res.data === 'string') return parseLooseJson(openMuxed(res.data))
-  return res.data
 }
 
 function buildSnapshot(raw: {
@@ -115,12 +124,20 @@ function buildSnapshot(raw: {
 export async function androidGetData(force = false): Promise<DataSnapshot> {
   // v2.3.2：强刷（下拉刷新）带时间戳参数击穿静态托管缓存，保证拿到最新内容
   const url = (u: string): string => (force ? withCacheBust(u) : u)
-  const results = await Promise.allSettled([
-    fetchLooseJson(url(REMOTE_URLS.resources)),
-    fetchLooseJson(url(REMOTE_URLS.announcement)),
-    fetchLooseJson(url(REMOTE_URLS.box)),
-    fetchLooseJson(url(REMOTE_URLS.versionLogs))
-  ])
+  // v2.8.1：改为顺序拉取（每路自带重试）——并发 4 路 + 2 路密钥的突发请求会被服务器重置
+  const results: PromiseSettledResult<unknown>[] = []
+  for (const u of [
+    REMOTE_URLS.resources,
+    REMOTE_URLS.announcement,
+    REMOTE_URLS.box,
+    REMOTE_URLS.versionLogs
+  ]) {
+    try {
+      results.push({ status: 'fulfilled', value: await fetchLooseJson(url(u)) })
+    } catch (e) {
+      results.push({ status: 'rejected', reason: e })
+    }
+  }
   const resources = results[0]
   const announcement = results[1]
   const box = results[2]

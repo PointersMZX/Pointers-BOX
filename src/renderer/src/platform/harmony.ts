@@ -27,6 +27,7 @@ import { isNewerVersion } from '../../../shared/semver'
 import { parseReleaseJson, pickNewestRelease, type ReleaseInfo } from '../../../shared/updates'
 import { UPDATE_CHANNEL_INFO } from '../../../shared/updateChannels'
 import { sanitizeUserLinks } from '../../../shared/userLinks'
+import { noRetryError, withRetry } from '../../../shared/retry'
 import { buildSnapshot, emptyResourceData } from './capacitor'
 
 const CONFIG_KEY = 'pbox-harmony-config'
@@ -63,6 +64,11 @@ function getNativeBridge(): BridgeFetch | null {
 }
 
 async function fetchLooseWeb(url: string): Promise<unknown> {
+  // v2.8.1：连接被重置时重试（服务器/移动网络会间歇性 ECONNRESET）；HTTP 非 2xx 不重试
+  return withRetry(() => fetchLooseWebOnce(url))
+}
+
+async function fetchLooseWebOnce(url: string): Promise<unknown> {
   const bridge = getNativeBridge()
   let text: string
   if (bridge) {
@@ -83,7 +89,7 @@ async function fetchLooseWeb(url: string): Promise<unknown> {
   } else {
     console.warn('[pbox-harmony] window.__pboxNative 不存在，回退 fetch（将受 CORS 限制）')
     const res = await fetch(url, { cache: 'no-cache' })
-    if (res.status < 200 || res.status >= 300) throw new Error(`HTTP ${res.status}`)
+    if (res.status < 200 || res.status >= 300) throw noRetryError(`HTTP ${res.status}`)
     text = await res.text()
   }
   // .mcx 以纯文本（base64）回来时 openMuxed 自动识别/解密
@@ -94,12 +100,20 @@ async function fetchLooseWeb(url: string): Promise<unknown> {
 
 export async function harmonyGetData(force = false): Promise<DataSnapshot> {
   const url = (u: string): string => (force ? withCacheBust(u) : u)
-  const results = await Promise.allSettled([
-    fetchLooseWeb(url(REMOTE_URLS.resources)),
-    fetchLooseWeb(url(REMOTE_URLS.announcement)),
-    fetchLooseWeb(url(REMOTE_URLS.box)),
-    fetchLooseWeb(url(REMOTE_URLS.versionLogs))
-  ])
+  // v2.8.1：顺序拉取（每路自带重试），避免并发突发被服务器重置
+  const results: PromiseSettledResult<unknown>[] = []
+  for (const u of [
+    REMOTE_URLS.resources,
+    REMOTE_URLS.announcement,
+    REMOTE_URLS.box,
+    REMOTE_URLS.versionLogs
+  ]) {
+    try {
+      results.push({ status: 'fulfilled', value: await fetchLooseWeb(url(u)) })
+    } catch (e) {
+      results.push({ status: 'rejected', reason: e })
+    }
+  }
   const resources = results[0]
   const announcement = results[1]
   const box = results[2]
@@ -297,17 +311,22 @@ export async function harmonyFetchMuxed(url: string): Promise<{ text: string; ok
     }
     let text = ''
     if (win.__pboxNative && typeof win.__pboxNative.fetchText === 'function') {
-      text = await win.__pboxNative.fetchText(url)
+      text = await withRetry(() => win.__pboxNative!.fetchText!(url), { tries: 3 })
     } else {
-      const ctrl = new AbortController()
-      const timer = setTimeout(() => ctrl.abort(), FETCH_TIMEOUT)
-      try {
-        const res = await fetch(url, { cache: 'no-cache', signal: ctrl.signal })
-        if (res.status < 200 || res.status >= 300) return { ok: false, text: '' }
-        text = await res.text()
-      } finally {
-        clearTimeout(timer)
-      }
+      text = await withRetry(
+        async () => {
+          const ctrl = new AbortController()
+          const timer = setTimeout(() => ctrl.abort(), FETCH_TIMEOUT)
+          try {
+            const res = await fetch(url, { cache: 'no-cache', signal: ctrl.signal })
+            if (res.status < 200 || res.status >= 300) throw noRetryError(`HTTP ${res.status}`)
+            return res.text()
+          } finally {
+            clearTimeout(timer)
+          }
+        },
+        { tries: 3 }
+      )
     }
     if (text.length > FETCH_MAX_BYTES) return { ok: false, text: '' }
     return { ok: true, text }

@@ -10,7 +10,6 @@ import {
 } from '../../../../shared/account'
 import { useAccountStore } from '../../store/accountStore'
 import { backend } from '../../platform'
-import { useUiStore } from '../../store/uiStore'
 import Avatar from './Avatar'
 import M3Button from '../m3/M3Button'
 import M3Card from '../m3/M3Card'
@@ -57,7 +56,6 @@ export default function ProfilePage({ onBack }: { onBack: () => void }) {
     toast({ title: '已撤回修改', status: 'info', duration: 2000, position: 'top' })
   }
 
-  const isDesktop = useUiStore((s) => s.platform) === 'desktop'
   const pickImage = async (): Promise<void> => {
     const dataUrl = await backend.pickAvatar()
     if (dataUrl) {
@@ -84,25 +82,23 @@ export default function ProfilePage({ onBack }: { onBack: () => void }) {
         </div>
       </M3Card>
 
-      {/* 图片头像（仅桌面端）：上传本地图片，优先于字母头像显示 */}
-      {isDesktop && (
-        <M3Card padding="16px" style={{ marginBottom: '12px' }}>
-          <div style={FIELD_ROW}>
-            <span style={FIELD_LABEL}>图片头像</span>
-            <M3Button size="xs" variant="outlined" onClick={() => void pickImage()}>
-              {draft.avatar ? '更换图片' : '上传图片头像'}
+      {/* 图片头像（v2.8.1：桌面 + 安卓/鸿蒙均可用）：上传本地图片，优先于字母头像显示 */}
+      <M3Card padding="16px" style={{ marginBottom: '12px' }}>
+        <div style={FIELD_ROW}>
+          <span style={FIELD_LABEL}>图片头像</span>
+          <M3Button size="xs" variant="outlined" onClick={() => void pickImage()}>
+            {draft.avatar ? '更换图片' : '上传图片头像'}
+          </M3Button>
+          {draft.avatar && (
+            <M3Button size="xs" variant="text" onClick={() => setDraft({ ...draft, avatar: '' })}>
+              移除图片（改用字母头像）
             </M3Button>
-            {draft.avatar && (
-              <M3Button size="xs" variant="text" onClick={() => setDraft({ ...draft, avatar: '' })}>
-                移除图片（改用字母头像）
-              </M3Button>
-            )}
-          </div>
-          <div style={{ fontSize: '12px', color: 'var(--on-surface-variant)' }}>
-            图片头像优先显示；不选图片则用下方字母头像。
-          </div>
-        </M3Card>
-      )}
+          )}
+        </div>
+        <div style={{ fontSize: '12px', color: 'var(--on-surface-variant)' }}>
+          图片头像优先显示；不选图片则用下方字母头像。
+        </div>
+      </M3Card>
 
       <M3Card padding="18px">
         {/* 头像编辑：字母 */}

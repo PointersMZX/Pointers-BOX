@@ -1,6 +1,7 @@
 // Electron 22 无 net.fetch（25 才引入），统一用 net.request 封装（Chromium 栈、默认跟随重定向）
 import { net } from 'electron'
 import { createWriteStream } from 'fs'
+import { withRetry } from '../shared/retry'
 
 export interface NetTextResult {
   status: number
@@ -94,7 +95,8 @@ export async function fetchMuxedText(
 ): Promise<MuxedFetchResult> {
   if (!isAllowedMuxedUrl(url, allowed)) return { ok: false, text: '' }
   try {
-    const r = await requestText(url, timeoutMs, undefined, maxBytes)
+    // v2.8.1：连接被重置时重试（服务器/网络间歇性 ECONNRESET）
+    const r = await withRetry(() => requestText(url, timeoutMs, undefined, maxBytes), { tries: 3 })
     if (r.status < 200 || r.status >= 300) return { ok: false, text: '' }
     return { ok: true, text: r.text }
   } catch {

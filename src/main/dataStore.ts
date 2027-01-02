@@ -24,6 +24,7 @@ import type {
 import { backupFileName, pruneBackupNames } from './data/backup'
 import { shouldRefetch } from './data/sync'
 import { requestText } from './netRequest'
+import { noRetryError, withRetry } from '../shared/retry'
 import {
   DataFileError,
   mergeBoxInfo,
@@ -167,10 +168,13 @@ function persistWork(key: WorkKey, rawText: string): void {
 }
 
 async function fetchJson(url: string): Promise<unknown> {
-  const { status, text } = await requestText(url, FETCH_TIMEOUT_MS)
-  if (status < 200 || status >= 300) throw new Error(`HTTP ${status}`)
-  // v2.4.0 MCX：.mcx 加密文件自动解密；服务器数据面只走 .mcx（openMuxed 明文直通仅为防御兜底，正常不会命中）
-  return parseLooseJson(openMuxed(text))
+  // v2.8.1：连接被重置时重试（服务器/网络间歇性 ECONNRESET）；HTTP 非 2xx 不重试
+  return withRetry(async () => {
+    const { status, text } = await requestText(url, FETCH_TIMEOUT_MS)
+    if (status < 200 || status >= 300) throw noRetryError(`HTTP ${status}`)
+    // v2.4.0 MCX：.mcx 加密文件自动解密；服务器数据面只走 .mcx（openMuxed 明文直通仅为防御兜底，正常不会命中）
+    return parseLooseJson(openMuxed(text))
+  })
 }
 
 function loadFromDisk(): MemoryState {
@@ -273,12 +277,20 @@ export async function refreshRemote(force = false): Promise<DataSnapshot> {
   // v2.3.2：用户主动强刷（下拉刷新/刷新按钮）时带时间戳参数击穿静态托管缓存，
   // 保证拉到服务器上的最新内容；后台节流刷新不带参数（正常走 CDN 命中）
   const url = (u: string): string => (force ? withCacheBust(u) : u)
-  const results = await Promise.allSettled([
-    fetchJson(url(REMOTE_URLS.resources)),
-    fetchJson(url(REMOTE_URLS.announcement)),
-    fetchJson(url(REMOTE_URLS.box)),
-    fetchJson(url(REMOTE_URLS.versionLogs))
-  ])
+  // v2.8.1：顺序拉取（每路自带重试），避免并发突发被服务器重置
+  const results: PromiseSettledResult<unknown>[] = []
+  for (const u of [
+    REMOTE_URLS.resources,
+    REMOTE_URLS.announcement,
+    REMOTE_URLS.box,
+    REMOTE_URLS.versionLogs
+  ]) {
+    try {
+      results.push({ status: 'fulfilled', value: await fetchJson(url(u)) })
+    } catch (e) {
+      results.push({ status: 'rejected', reason: e })
+    }
+  }
 
   const warnings: string[] = []
   let okCount = 0

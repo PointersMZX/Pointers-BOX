@@ -7,6 +7,7 @@ import { UPDATE_CHANNEL_INFO } from '../../../shared/updateChannels'
 import { buildShareText } from '../../../shared/share'
 import { useBrowserStore } from '../store/browserStore'
 import { useUiStore } from '../store/uiStore'
+import { pickImageDataUrl } from '../utils/pickImage'
 import {
   ANDROID_APP_VERSION,
   androidCancelDownload,
@@ -108,8 +109,8 @@ function createAndroidBackend(): AppBackend {
     // Android 下载走系统 DownloadManager 固定 Downloads 目录，不可自选；"打开文件夹"=系统下载记录
     chooseDownloadDir: () => Promise.resolve(null),
     hasActiveDownloads: () => Promise.resolve(false),
-    // v2.6.0 第 8 条：头像自传仅桌面端支持；Android/鸿蒙无原生弹窗，返回 null
-    pickAvatar: () => Promise.resolve(null),
+    // v2.8.1：安卓头像选择 = 隐藏 file input 拉起系统图片选择器（无需存储权限），缩到 256px 转 dataURL
+    pickAvatar: () => pickImageDataUrl(),
     openPath: async () => {
       await androidOpenSystemDownloads().catch(() => {})
       return false
@@ -171,8 +172,8 @@ function createHarmonyBackend(): AppBackend {
     setConfig: (patch) => harmonySetConfig(patch),
     chooseDownloadDir: () => Promise.resolve(null),
     hasActiveDownloads: () => Promise.resolve(false),
-    // v2.6.0 第 8 条：头像自传仅桌面端支持；鸿蒙无原生弹窗，返回 null
-    pickAvatar: () => Promise.resolve(null),
+    // v2.8.1：鸿蒙头像选择同安卓（隐藏 file input 拉起系统图片选择器）
+    pickAvatar: () => pickImageDataUrl(),
     openPath: () => Promise.resolve(false),
     cancelDownload: () => Promise.resolve(false),
     pauseDownload: () => Promise.resolve(false),
