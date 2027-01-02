@@ -32,7 +32,7 @@ import { useDownloadStore } from '../store/downloadStore'
 import { useUpdatePromptStore } from '../store/updatePromptStore'
 import { useThemeStore } from '../store/themeStore'
 import { useUiStore } from '../store/uiStore'
-import { backend, openClaim } from '../platform'
+import { backend, DEFAULT_ANDROID_DOWNLOAD_DIR, openClaim } from '../platform'
 import { UPDATE_CHANNEL_INFO } from '../../../shared/updateChannels'
 
 function Section({ title, children, right }: { title: string; children: React.ReactNode; right?: React.ReactNode }) {
@@ -740,25 +740,25 @@ export default function SettingsPage() {
         </button>
       </Section>
 
-      {/* 下载设置 */}
-      {platform !== 'android' && (
-        <Section title="下载设置">
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0, flex: 1 }}>
-              <FiFolder size={16} color="var(--primary)" />
-              <span
-                title={config?.downloadDir ?? ''}
-                style={{
-                  fontSize: '13px',
-                  lineHeight: '18px',
-                  color: 'var(--on-surface)',
-                  whiteSpace: 'normal',
-                  wordBreak: 'break-all'
-                }}
-              >
-                {config?.downloadDir ?? '加载中…'}
-              </span>
-            </div>
+      {/* 下载设置（v2.8.2：安卓也可选下载目录——系统文件夹选择器 SAF tree） */}
+      <Section title="下载设置">
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0, flex: 1 }}>
+            <FiFolder size={16} color="var(--primary)" />
+            <span
+              title={config?.downloadDir ?? ''}
+              style={{
+                fontSize: '13px',
+                lineHeight: '18px',
+                color: 'var(--on-surface)',
+                whiteSpace: 'normal',
+                wordBreak: 'break-all'
+              }}
+            >
+              {config?.downloadDir ?? '加载中…'}
+            </span>
+          </div>
+          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
             <M3Button
               size="xs"
               variant="outlined"
@@ -769,7 +769,24 @@ export default function SettingsPage() {
             >
               更改路径
             </M3Button>
+            {platform === 'android' && config?.downloadDir && config.downloadDir !== DEFAULT_ANDROID_DOWNLOAD_DIR && (
+              <M3Button
+                size="xs"
+                variant="text"
+                onClick={async () => {
+                  const dir = await backend.resetDownloadDir()
+                  if (dir) {
+                    await useDownloadStore.getState().loadConfig()
+                    toast({ title: '已恢复默认下载目录', status: 'success', duration: 2000, position: 'top' })
+                  }
+                }}
+              >
+                恢复默认
+              </M3Button>
+            )}
           </div>
+        </div>
+        {platform !== 'android' && (
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap' }}>
             <span style={{ fontSize: '13px', color: 'var(--on-surface)' }}>
               保留下载历史
@@ -779,9 +796,13 @@ export default function SettingsPage() {
             </span>
             <M3Switch checked={keepHistory} ariaLabel="保留下载历史" onChange={() => void onToggleHistory()} />
           </div>
-          <span style={{ fontSize: '12px', color: 'var(--on-surface-variant)' }}>路径保存至本地配置，下次启动自动读取</span>
-        </Section>
-      )}
+        )}
+        <span style={{ fontSize: '12px', color: 'var(--on-surface-variant)' }}>
+          {platform === 'android'
+            ? '默认保存到系统「下载」目录；点「更改路径」可选择任意文件夹（文件管理里可见）'
+            : '路径保存至本地配置，下次启动自动读取'}
+        </span>
+      </Section>
 
       {/* 主页布局 */}
       <Section title="主页布局">

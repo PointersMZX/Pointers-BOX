@@ -168,23 +168,22 @@ export default function DownloadsPage() {
             </div>
           </div>
           <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-            {!isAndroid && (
-              <M3Button
-                size="s"
-                variant="outlined"
-                leading={<FiEdit size={15} />}
-                disabled={hasActive}
-                onClick={() => void onChangeDir()}
-              >
-                更改
-              </M3Button>
-            )}
+            {/* v2.8.2：安卓也可选下载目录（系统文件夹选择器） */}
+            <M3Button
+              size="s"
+              variant="outlined"
+              leading={<FiEdit size={15} />}
+              disabled={hasActive}
+              onClick={() => void onChangeDir()}
+            >
+              更改
+            </M3Button>
             <M3Button size="s" variant="tonal" leading={<FiFolder size={15} />} onClick={() => void openFolder()}>
-              {isAndroid ? '打开系统下载记录' : '打开文件夹'}
+              {isAndroid ? '打开下载文件夹' : '打开文件夹'}
             </M3Button>
           </div>
         </div>
-        {!isAndroid && hasActive && (
+        {hasActive && (
           <div style={{ fontSize: '12px', color: 'var(--error)', marginTop: '10px' }}>
             有任务正在下载，路径更改已锁定
           </div>

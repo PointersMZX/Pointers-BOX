@@ -34,6 +34,8 @@ public final class DownloadTracker {
     private final Handler handler = new Handler(Looper.getMainLooper());
     /** dmId -> 文件名（进行中的下载） */
     private final Map<Long, String> active = new ConcurrentHashMap<>();
+    /** 自定义目录下载（TreeDownload）的取消回调：负数 id -> 取消动作 */
+    private final Map<Long, Runnable> customCancel = new ConcurrentHashMap<>();
     private final AtomicBoolean polling = new AtomicBoolean(false);
     private final AtomicLong blobSeq = new AtomicLong(BLOB_ID_BASE);
 
@@ -51,6 +53,21 @@ public final class DownloadTracker {
     /** 分配一个 blob 桥下载 id（调用方先用它 postStarted） */
     public long allocBlobId() {
         return blobSeq.decrementAndGet();
+    }
+
+    /** 分配一个自定义目录下载 id（v2.8.2，与 blob 共用负数号段） */
+    public long allocCustomId() {
+        return blobSeq.decrementAndGet();
+    }
+
+    /** 登记自定义目录下载的取消动作 */
+    public void registerCustom(long id, Runnable onCancel) {
+        if (onCancel != null) customCancel.put(id, onCancel);
+    }
+
+    /** 自定义目录下载结束（成功/失败/取消都调） */
+    public void customDone(long id) {
+        customCancel.remove(id);
     }
 
     /** DownloadManager 下载入队：登记 + started 事件 + 启动轮询。返回系统 id（-1 失败） */
@@ -81,11 +98,19 @@ public final class DownloadTracker {
         });
     }
 
-    /** App 内取消：DownloadManager 下载 = dm.remove；blob 下载不可取消返回 false */
+    /** App 内取消：DownloadManager 下载 = dm.remove；自定义目录下载 = 中断线程；blob 下载不可取消返回 false */
     public boolean cancel(long id) {
         if (id < BLOB_ID_BASE + 1) {
-            // blob 下载是同步保存，无法中断
-            return false;
+            final Runnable onCancel = customCancel.remove(id);
+            if (onCancel == null) {
+                // blob 下载是同步保存，无法中断
+                return false;
+            }
+            try {
+                onCancel.run();
+            } catch (Exception ignored) {
+            }
+            return true;
         }
         final String name = active.remove(id);
         if (name == null || dm == null) return false;
@@ -99,7 +124,7 @@ public final class DownloadTracker {
 
     /** 是否有进行中的下载（渲染层"下载中"判定用） */
     public boolean hasActive() {
-        return !active.isEmpty();
+        return !active.isEmpty() || !customCancel.isEmpty();
     }
 
     private final Runnable poller = new Runnable() {

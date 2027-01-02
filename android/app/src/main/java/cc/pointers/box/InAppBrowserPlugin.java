@@ -1,13 +1,19 @@
 package cc.pointers.box;
 
+import android.app.Activity;
 import android.app.DownloadManager;
 import android.content.Intent;
+import android.net.Uri;
+import android.provider.DocumentsContract;
 import android.webkit.CookieManager;
+
+import androidx.activity.result.ActivityResult;
 
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
 
 /**
@@ -52,6 +58,23 @@ public class InAppBrowserPlugin extends Plugin {
 
     @PluginMethod
     public void openSystemDownloads(PluginCall call) {
+        // v2.8.2：自选了下载目录 → 优先打开该文件夹（DocumentsUI）；打不开回落系统下载记录
+        final Uri tree = DownloadDirStore.tree(getContext());
+        if (tree != null) {
+            try {
+                final Intent view = new Intent(Intent.ACTION_VIEW);
+                view.setDataAndType(
+                        DocumentsContract.buildDocumentUriUsingTree(tree,
+                                DocumentsContract.getTreeDocumentId(tree)),
+                        "vnd.android.document/directory");
+                view.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+                getContext().startActivity(view);
+                call.resolve();
+                return;
+            } catch (Exception ignored) {
+                // 部分机型没有可打开文件夹的应用 → 回落系统下载记录
+            }
+        }
         try {
             final Intent intent = new Intent(DownloadManager.ACTION_VIEW_DOWNLOADS);
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
@@ -60,6 +83,53 @@ public class InAppBrowserPlugin extends Plugin {
         } catch (Exception e) {
             call.reject("无法打开下载记录：" + e.getMessage());
         }
+    }
+
+    /** 选择下载目录（v2.8.2）：系统文件夹选择器（SAF tree），持久授权；取消返回 null */
+    @PluginMethod
+    public void pickDownloadDir(PluginCall call) {
+        final Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION
+                | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+        startActivityForResult(call, intent, "onPickDownloadDir");
+    }
+
+    @ActivityCallback
+    private void onPickDownloadDir(PluginCall call, ActivityResult result) {
+        if (call == null) return;
+        if (result == null || result.getResultCode() != Activity.RESULT_OK || result.getData() == null) {
+            call.resolve(null);
+            return;
+        }
+        final Uri uri = result.getData().getData();
+        if (uri == null) {
+            call.resolve(null);
+            return;
+        }
+        DownloadDirStore.setTree(getContext(), uri);
+        final JSObject ret = new JSObject();
+        ret.put("dir", DownloadDirStore.currentLabel(getContext()));
+        call.resolve(ret);
+    }
+
+    /** 恢复默认下载目录（系统公共「下载」） */
+    @PluginMethod
+    public void resetDownloadDir(PluginCall call) {
+        DownloadDirStore.clear(getContext());
+        final JSObject ret = new JSObject();
+        ret.put("dir", DownloadDirStore.DEFAULT_LABEL);
+        call.resolve(ret);
+    }
+
+    /** 当前下载目录：dir=显示名，custom=是否自选 */
+    @PluginMethod
+    public void getDownloadDir(PluginCall call) {
+        final String label = DownloadDirStore.label(getContext());
+        final JSObject ret = new JSObject();
+        ret.put("dir", label != null ? label : DownloadDirStore.DEFAULT_LABEL);
+        ret.put("custom", label != null);
+        call.resolve(ret);
     }
 
     @PluginMethod

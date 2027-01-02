@@ -23,6 +23,8 @@ import {
   androidOpenClaim,
   androidOpenExternal,
   androidOpenSystemDownloads,
+  androidPickDownloadDir,
+  androidResetDownloadDir,
   androidResetSession,
   androidRestoreData,
   androidSetConfig,
@@ -47,6 +49,8 @@ import {
   harmonyFetchMuxed
 } from './harmony'
 
+export { DEFAULT_ANDROID_DOWNLOAD_DIR } from './capacitor'
+
 export function currentPlatform(): AppPlatform {
   // v2.6.0：桌面 Electron preload 注入 window.api 优先
   if (typeof window !== 'undefined' && window.api) return 'desktop'
@@ -63,6 +67,8 @@ export function castPage(v: string): Page | null {
 
 // PBoxApi + 领取跳转 + 平台绑定分享（v2.4.0）；桌面端领取=切换到内置浏览器页，Android=系统浏览器拉起（v2.3.0）
 export interface AppBackend extends PBoxApi {
+  /** 恢复默认下载目录（v2.8.2；安卓：系统公共「下载」目录；桌面/鸿蒙不支持返回 null） */
+  resetDownloadDir(): Promise<string | null>
   openClaim(url: string): Promise<void>
   /**
    * v2.4.0 平台绑定分享：生成「平台分享页」链接文本（不含资源真实链接）。
@@ -75,6 +81,7 @@ export interface AppBackend extends PBoxApi {
 function createDesktopBackend(api: PBoxApi): AppBackend {
   return {
     ...api,
+    resetDownloadDir: () => Promise.resolve(null),
     openClaim: async (url) => {
       useBrowserStore.getState().navigateTo(url)
       useUiStore.getState().setPage('browser')
@@ -106,8 +113,9 @@ function createAndroidBackend(): AppBackend {
     exportUserLinks: () => androidExportUserLinks(),
     getConfig: () => androidGetConfig(),
     setConfig: (patch) => androidSetConfig(patch),
-    // Android 下载走系统 DownloadManager 固定 Downloads 目录，不可自选；"打开文件夹"=系统下载记录
-    chooseDownloadDir: () => Promise.resolve(null),
+    // v2.8.2：安卓可选下载目录（系统文件夹选择器 SAF tree，持久授权）；"打开文件夹"=自选目录或系统下载记录
+    chooseDownloadDir: () => androidPickDownloadDir(),
+    resetDownloadDir: () => androidResetDownloadDir(),
     hasActiveDownloads: () => Promise.resolve(false),
     // v2.8.1：安卓头像选择 = 隐藏 file input 拉起系统图片选择器（无需存储权限），缩到 256px 转 dataURL
     pickAvatar: () => pickImageDataUrl(),
@@ -171,6 +179,7 @@ function createHarmonyBackend(): AppBackend {
     getConfig: () => harmonyGetConfig(),
     setConfig: (patch) => harmonySetConfig(patch),
     chooseDownloadDir: () => Promise.resolve(null),
+    resetDownloadDir: () => Promise.resolve(null),
     hasActiveDownloads: () => Promise.resolve(false),
     // v2.8.1：鸿蒙头像选择同安卓（隐藏 file input 拉起系统图片选择器）
     pickAvatar: () => pickImageDataUrl(),

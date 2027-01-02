@@ -426,6 +426,14 @@ public class InAppBrowserActivity extends Activity {
                 downloadViaJsBridge(url, name);
                 return;
             }
+            // v2.8.2：用户自选了下载目录（SAF tree）时 DownloadManager 不能写进去，
+            // 改由应用内下载到缓存再拷进自选目录（进度/取消同通道）
+            if (DownloadDirStore.tree(InAppBrowserActivity.this) != null) {
+                TreeDownload.start(InAppBrowserActivity.this, url, name, userAgent, mimeType,
+                        webView.getUrl(), contentLength);
+                Toast.makeText(InAppBrowserActivity.this, "开始下载：" + name, Toast.LENGTH_SHORT).show();
+                return;
+            }
             try {
                 final DownloadManager.Request req = new DownloadManager.Request(Uri.parse(url));
                 // 站点依赖的请求头：Cookie / UA / Referer（缺 UA 时部分 CDN 直接 403）
@@ -534,6 +542,11 @@ public class InAppBrowserActivity extends Activity {
             bytes = Base64.decode(base64, Base64.DEFAULT);
         } catch (Exception e) {
             return null;
+        }
+        // v2.8.2：自选下载目录（SAF tree）优先；写失败（授权失效等）回落系统公共下载目录
+        if (DownloadDirStore.tree(this) != null) {
+            final String saved = DownloadDirStore.writeBytes(this, name, bytes);
+            if (saved != null) return saved;
         }
         try {
             if (Build.VERSION.SDK_INT >= 29) {

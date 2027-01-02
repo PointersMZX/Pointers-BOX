@@ -33,7 +33,7 @@ import { noRetryError, withRetry } from '../../../shared/retry'
 const CONFIG_KEY = 'app-config'
 const CACHE_KEY = 'data-cache'
 const LINKS_KEY = 'user-links'
-const DEFAULT_ANDROID_DOWNLOAD_DIR = '/storage/emulated/0/Download'
+export const DEFAULT_ANDROID_DOWNLOAD_DIR = '/storage/emulated/0/Download'
 
 function emptyResourceData(): { resources: never[]; version_logs: never[]; announcement: null } {
   return { resources: [], version_logs: [], announcement: null }
@@ -257,6 +257,9 @@ interface InAppBrowserNativeInterface {
   open(options: { url: string; resetSession?: boolean }): Promise<void>
   resetSession(): Promise<void>
   openSystemDownloads(): Promise<void>
+  pickDownloadDir(): Promise<{ dir: string } | null>
+  resetDownloadDir(): Promise<{ dir: string }>
+  getDownloadDir(): Promise<{ dir: string; custom: boolean }>
   openExternal(options: { url: string }): Promise<void>
   startDownloadWatch(): Promise<void>
   stopDownloadWatch(): Promise<void>
@@ -287,6 +290,33 @@ export async function androidResetSession(): Promise<void> {
 
 export async function androidOpenSystemDownloads(): Promise<void> {
   await InAppBrowserNative.openSystemDownloads()
+}
+
+/**
+ * 选择下载目录（v2.8.2）：系统文件夹选择器（SAF tree，持久授权），选完写进配置并返回显示名；
+ * 取消返回 null。选中的 tree URI 由原生侧保存（DownloadDirStore），下载时自动写入该目录。
+ */
+export async function androidPickDownloadDir(): Promise<string | null> {
+  try {
+    const res = await InAppBrowserNative.pickDownloadDir()
+    if (!res || !res.dir) return null
+    await androidSetConfig({ downloadDir: res.dir })
+    return res.dir
+  } catch {
+    return null
+  }
+}
+
+/** 恢复默认下载目录（系统公共「下载」） */
+export async function androidResetDownloadDir(): Promise<string> {
+  try {
+    const res = await InAppBrowserNative.resetDownloadDir()
+    const dir = res && res.dir ? res.dir : DEFAULT_ANDROID_DOWNLOAD_DIR
+    await androidSetConfig({ downloadDir: dir })
+    return dir
+  } catch {
+    return DEFAULT_ANDROID_DOWNLOAD_DIR
+  }
 }
 
 export async function androidCancelDownload(id: number): Promise<boolean> {
